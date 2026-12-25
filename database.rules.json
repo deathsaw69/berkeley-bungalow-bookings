@@ -1,0 +1,57 @@
+{
+  "rules": {
+    "owner": {
+      ".read": "auth != null && data.val() === auth.uid",
+      ".write": "auth != null && !data.exists() && auth.provider === 'password'",
+      ".validate": "newData.val() === auth.uid"
+    },
+    "settings": {
+      ".read": true,
+      ".write": "auth != null && root.child('owner').val() === auth.uid"
+    },
+    "nights": {
+      ".read": true,
+      ".write": "auth != null && root.child('owner').val() === auth.uid",
+      "$night": {
+        ".validate": "$night.matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)",
+        "$room": {
+          ".write": "auth != null && ((!newData.exists() && data.child('s').val() === 'hold' && data.child('u').val() === auth.uid) || (newData.child('s').val() === 'hold' && newData.child('t').val() === now && newData.child('u').val() === auth.uid && (!data.exists() || (data.child('s').val() === 'hold' && (data.child('u').val() === auth.uid || data.child('t').val() < now - 1800000))) && newData.parent().parent().parent().child('bookings/' + auth.uid + '/' + newData.child('b').val() + '/s').val() === 'hold' && newData.parent().parent().parent().child('bookings/' + auth.uid + '/' + newData.child('b').val() + '/rooms/' + $room).val() === true && newData.parent().parent().parent().child('bookings/' + auth.uid + '/' + newData.child('b').val() + '/from').val() <= $night && newData.parent().parent().parent().child('bookings/' + auth.uid + '/' + newData.child('b').val() + '/to').val() > $night) || (newData.child('s').val() === 'paid' && newData.child('u').val() === auth.uid && data.child('s').val() === 'hold' && data.child('u').val() === auth.uid && newData.child('b').val() === data.child('b').val() && newData.parent().parent().parent().child('bookings/' + auth.uid + '/' + newData.child('b').val() + '/s').val() === 'paid'))",
+          ".validate": "$room.matches(/^r[1-4]$/) && newData.hasChildren(['s', 't', 'u', 'b'])",
+          "s": { ".validate": "newData.val() === 'hold' || newData.val() === 'paid' || newData.val() === 'booked'" },
+          "t": { ".validate": "newData.isNumber()" },
+          "u": { ".validate": "newData.isString()" },
+          "b": { ".validate": "newData.isString()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "bookings": {
+      ".read": "auth != null && root.child('owner').val() === auth.uid",
+      ".write": "auth != null && root.child('owner').val() === auth.uid",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid && ((!data.exists() && newData.child('s').val() === 'hold' && newData.child('t').val() === now && newData.hasChildren(['phone', 'guests', 'total', 'advance']) && newData.child('src').val() === 'Website') || (data.child('s').val() === 'hold' && (newData.child('s').val() === 'paid' || newData.child('s').val() === 'cancelled') && newData.child('from').val() === data.child('from').val() && newData.child('to').val() === data.child('to').val() && newData.child('total').val() === data.child('total').val() && newData.child('advance').val() === data.child('advance').val()))",
+          ".validate": "newData.hasChildren(['name', 'from', 'to', 'rooms', 's', 't'])",
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
+          "phone": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "guests": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
+          "note": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "from": { ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
+          "to": { ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)" },
+          "rooms": { "$room": { ".validate": "$room.matches(/^r[1-4]$/) && newData.val() === true" } },
+          "total": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "advance": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "s": { ".validate": "newData.val() === 'hold' || newData.val() === 'paid' || newData.val() === 'confirmed' || newData.val() === 'cancelled'" },
+          "t": { ".validate": "newData.isNumber()" },
+          "ref": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "paidAt": { ".validate": "newData.isNumber()" },
+          "clash": { ".validate": "newData.isBoolean()" },
+          "settled": { ".validate": "newData.isBoolean()" },
+          "src": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

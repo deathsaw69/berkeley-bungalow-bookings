@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berkeley Bungalow bookings</title>
+<meta name="description" content="See which nights and rooms are free at Berkeley Bungalow in Pollibetta, Coorg, and book your stay.">
+<meta property="og:title" content="Berkeley Bungalow bookings">
+<meta property="og:description" content="See which nights and rooms are free, and book your stay.">
+<meta property="og:url" content="https://berkeley-bungalow-bookings.web.app/book">
+<meta property="og:site_name" content="Berkeley Bungalow">
+<meta property="og:image" content="https://berkeley-bungalow-bookings.web.app/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#fbf3e6">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/oranienbaum.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="site cream">
+<header class="bar">
+  <a class="brand" href="index.html">Berkeley Bungalow</a>
+  <nav aria-label="Pages"><a href="gallery.html">Gallery</a><a class="btn" href="book.html" aria-current="page">Book</a></nav>
+</header>
+<main class="screens" tabindex="0">
+  <section class="step cream" data-view="wait">
+    <div class="title"><h1>Book your stay</h1><p id="wait-text">Loading the calendar…</p></div>
+    <div class="next"><a class="btn" id="wait-whatsapp" hidden target="_blank" rel="noopener">Message us on WhatsApp</a><button class="btn" id="retry" type="button" hidden>Try again</button></div>
+  </section>
+
+  <section class="step cream" data-view="pick" id="dates" hidden>
+    <div class="title"><h1>Dates</h1></div>
+    <div class="tool cal" id="calendar"></div>
+    <div class="next"><p class="said" id="said" role="status"></p><button class="btn" id="to-rooms" type="button">Choose rooms</button></div>
+  </section>
+
+  <section class="step cream" data-view="pick" id="rooms" hidden>
+    <div class="title"><h2>Rooms</h2></div>
+    <div class="tool rooms" id="room-list"></div>
+    <div class="next"><p class="said num" id="so-far" role="status"></p><button class="btn" id="to-details" type="button">Continue</button></div>
+  </section>
+
+  <form class="step cream" data-view="pick" id="details" novalidate hidden>
+    <div class="title"><h2>Your details</h2></div>
+    <div class="tool fields">
+      <label class="field"><span>Name</span><input id="name" name="name" autocomplete="name" maxlength="80"></label>
+      <div class="pair wide">
+        <label class="field"><span>WhatsApp number</span><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20"></label>
+        <label class="field"><span>Guests</span><select id="guests" name="guests"></select></label>
+      </div>
+      <label class="field"><span>Anything to tell us? (optional)</span><input id="note" name="note" maxlength="500" autocomplete="off"></label>
+    </div>
+    <div class="next">
+      <dl class="bill num" id="bill"></dl>
+      <p class="err" id="details-err" role="alert"></p>
+      <button class="btn" id="hold" type="submit">Hold these dates</button>
+      <p class="small quiet" style="margin:12px 0 0">You then have 30 minutes to pay by UPI.</p>
+    </div>
+  </form>
+
+  <section class="step cream" data-view="mine" id="mine" hidden></section>
+</main>
+<script type="module" src="js/book.js"></script>
+</body>
+</html>

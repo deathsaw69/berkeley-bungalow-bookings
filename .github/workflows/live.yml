@@ -1,0 +1,62 @@
+# Puts the site and the database rules live whenever main changes.
+# It needs one repository secret, FIREBASE_SERVICE_ACCOUNT: the whole key file from
+# Firebase, under Project settings, Service accounts, Generate new private key.
+name: Put the site live
+on:
+  push: {branches: [main]}
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: live}
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look for the key
+        id: key
+        env: {KEY: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::notice::There is no FIREBASE_SERVICE_ACCOUNT secret yet, so nothing went live."
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$KEY" > "$RUNNER_TEMP/key.json"
+          project=$(jq -er 'select(.type == "service_account" and .private_key) | .project_id' "$RUNNER_TEMP/key.json") || {
+            echo "::error::The secret is not a whole Firebase key file. Copy everything in it, from { to }, and save it again."
+            exit 1
+          }
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+      - if: steps.key.outputs.project
+        uses: actions/checkout@v6
+      - if: steps.key.outputs.project
+        uses: actions/setup-node@v6
+        with: {node-version: 24}
+      - if: steps.key.outputs.project
+        run: npm install --global --no-fund --no-audit firebase-tools@16
+      - name: Owner
+        id: owner
+        if: steps.key.outputs.project
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
+        run: node .github/owner.mjs
+      - name: Database rules
+        if: steps.key.outputs.project
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
+          PROJECT: ${{ steps.key.outputs.project }}
+        run: firebase deploy --only database --project "$PROJECT" --non-interactive
+      - name: Link
+        id: link
+        if: ${{ !cancelled() && steps.owner.outcome == 'success' }}
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
+        run: node .github/link.mjs
+      - name: Website
+        if: ${{ !cancelled() && steps.link.outcome == 'success' }}
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
+          PROJECT: ${{ steps.key.outputs.project }}
+        run: firebase deploy --only hosting --project "$PROJECT" --non-interactive
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.json"

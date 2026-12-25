@@ -1,0 +1,21 @@
+{
+  "database": { "rules": "database.rules.json" },
+  "hosting": {
+    "site": "berkeley-bungalow-bookings",
+    "public": ".",
+    "ignore": ["firebase.json", "database.rules.json", "README.md", "**/.*", "**/.*/**", "**/node_modules/**"],
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "headers": [
+      { "source": "**", "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ] },
+      { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "/@(book|gallery|admin)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "/@(photos|fonts)/**", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
+    ]
+  }
+}

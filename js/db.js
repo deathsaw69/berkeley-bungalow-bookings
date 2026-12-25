@@ -1,0 +1,121 @@
+// Everything that talks to Firebase. The pages only ever call the functions exported here.
+import { initializeApp } from '../vendor/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from '../vendor/firebase-auth.js';
+import { getDatabase, ref, child, push, get, set, update as write, onValue, query, orderByKey, startAt, serverTimestamp } from '../vendor/firebase-database.js';
+import config from '../config.js';
+import { addDays, today, nightsOf, roomList } from './core.js';
+
+export const ready = Boolean(config.apiKey && config.databaseURL);
+const app = ready && initializeApp(config);
+const auth = ready && getAuth(app);
+const db = ready && getDatabase(app);
+
+// The phone's clock may be wrong, and holds are timed, so use the database's clock.
+let offset = 0, online = false;
+if (ready) {
+  onValue(ref(db, '.info/serverTimeOffset'), s => { offset = s.val() || 0; });
+  onValue(ref(db, '.info/connected'), s => { online = s.val() === true; });
+}
+export const now = () => Date.now() + offset;
+// Without a connection Firebase would keep a change and send it later, perhaps after the guest has given up.
+const update = (at, changes) => (online ? write(at, changes) : Promise.reject(new Error('offline')));
+
+const refused = e => /permission.denied/i.test(e?.code + ' ' + e?.message);
+const each = (from, to, rooms, make) =>
+  Object.fromEntries(nightsOf(from, to).flatMap(d => roomList(rooms).map(r => [`nights/${d}/${r}`, make(d, r)])));
+
+/* ---------- anyone ---------- */
+
+export const watchSettings = (got, failed) => onValue(ref(db, 'settings'), s => got(s.val() || {}), failed);
+export const watchNights = (got, failed, back = 1) =>
+  onValue(query(ref(db, 'nights'), orderByKey(), startAt(addDays(today(), -back))), s => got(s.val() || {}), failed);
+export const watchUser = got => onAuthStateChanged(auth, u => got(u && { uid: u.uid, guest: u.isAnonymous, email: u.email }));
+
+/* ---------- guests ---------- */
+
+export const watchBooking = (uid, id, got, failed) => onValue(ref(db, `bookings/${uid}/${id}`), s => got(s.val()), failed);
+
+// Writes the booking and holds its nights in one step. If any night has gone, the database refuses the lot.
+export async function holdDates(b) {
+  await auth.authStateReady();
+  const { uid } = auth.currentUser || (await signInAnonymously(auth)).user;
+  const id = push(child(ref(db), 'bookings')).key;
+  const booking = { ...b, rooms: Object.fromEntries(b.rooms.map(r => [r, true])), s: 'hold', t: serverTimestamp(), src: 'Website' };
+  try {
+    await update(ref(db), {
+      [`bookings/${uid}/${id}`]: booking,
+      ...each(b.from, b.to, b.rooms, () => ({ s: 'hold', t: serverTimestamp(), u: uid, b: id })),
+    });
+  } catch (e) {
+    if (refused(e)) return null;
+    throw e;
+  }
+  return { uid, id };
+}
+
+export async function holdAgain(uid, id, b) {
+  try {
+    await update(ref(db), each(b.from, b.to, b.rooms, () => ({ s: 'hold', t: serverTimestamp(), u: uid, b: id })));
+    return true;
+  } catch (e) {
+    if (refused(e)) return false;
+    throw e;
+  }
+}
+
+export async function markPaid(uid, id, b, upiRef) {
+  const at = `bookings/${uid}/${id}/`;
+  const claim = { [at + 's']: 'paid', [at + 'ref']: upiRef, [at + 'paidAt']: serverTimestamp() };
+  try {
+    await update(ref(db), { ...claim, ...each(b.from, b.to, b.rooms, () => ({ s: 'paid', t: serverTimestamp(), u: uid, b: id })) });
+  } catch (e) {
+    if (!refused(e)) throw e;
+    // The hold ran out and someone else has these nights. Keep the payment details so the owner can sort it out.
+    await update(ref(db), { ...claim, [at + 'clash']: true });
+  }
+}
+
+export async function letGo(uid, id, b, nights) {
+  const mine = Object.fromEntries(Object.keys(each(b.from, b.to, b.rooms, () => null))
+    .filter(path => { const [, d, r] = path.split('/'); return nights?.[d]?.[r]?.b === id; }).map(path => [path, null]));
+  await update(ref(db), { [`bookings/${uid}/${id}/s`]: 'cancelled', ...mine });
+}
+
+/* ---------- the owner ---------- */
+
+// The first account to sign in here with a password becomes the owner; the rules then keep everyone else out.
+export async function isOwner(uid) {
+  const spot = ref(db, 'owner');
+  try { if ((await get(spot)).val() === uid) return true; } catch (e) { if (!refused(e)) throw e; }
+  try { await set(spot, uid); return true; } catch (e) { if (refused(e)) return false; throw e; }
+}
+export const signIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+export const sendReset = email => sendPasswordResetEmail(auth, email);
+export const leave = () => signOut(auth);
+
+export const watchBookings = (got, failed) => onValue(ref(db, 'bookings'), s => {
+  const all = [];
+  for (const [uid, list] of Object.entries(s.val() || {})) for (const [id, b] of Object.entries(list)) all.push({ ...b, uid, id });
+  got(all);
+}, failed);
+
+export const confirmBooking = b => update(ref(db), {
+  [`bookings/${b.uid}/${b.id}/s`]: 'confirmed',
+  [`bookings/${b.uid}/${b.id}/clash`]: null,
+  ...each(b.from, b.to, b.rooms, () => ({ s: 'booked', t: serverTimestamp(), u: b.uid, b: b.id })),
+});
+
+export const cancelBooking = (b, nights) => letGo(b.uid, b.id, b, nights);
+
+export const setSettled = (b, yes) => update(ref(db, `bookings/${b.uid}/${b.id}`), { settled: yes || null });
+
+export async function addBooking(b) {
+  const { uid } = auth.currentUser;
+  const id = push(child(ref(db), 'bookings')).key;
+  await update(ref(db), {
+    [`bookings/${uid}/${id}`]: { ...b, rooms: Object.fromEntries(b.rooms.map(r => [r, true])), s: 'confirmed', t: serverTimestamp() },
+    ...each(b.from, b.to, b.rooms, () => ({ s: 'booked', t: serverTimestamp(), u: uid, b: id })),
+  });
+}
+
+export const saveSettings = s => update(ref(db), { settings: s });

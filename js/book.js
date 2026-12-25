@@ -122,7 +122,7 @@ const facts = b => html`<dl class="facts">
 </dl>`;
 const chat = (text, words = 'Message us on WhatsApp', pale) =>
   settings.whatsapp && html`<a class="btn${pale ? ' pale' : ''}" target="_blank" rel="noopener" href="${whatsapp(settings.whatsapp, text)}">${words}</a>`;
-const about = b => `${roomNames(settings, b.rooms)} at Berkeley Bungalow, ${shortDay(b.from)} to ${shortDay(b.to)}, for ${count(b.guests, 'guest')}. Name: ${b.name}.`;
+const about = b => `${roomNames(settings, b.rooms)} at the Berkeley Bungalow, ${shortDay(b.from)} to ${shortDay(b.to)}, for ${count(b.guests, 'guest')}. Name: ${b.name}.`;
 
 function holdState(b) {
   const slots = nightsOf(b.from, b.to).flatMap(d => roomList(b.rooms).map(r => nights?.[d]?.[r]));
@@ -236,7 +236,7 @@ function draw() {
   if (mine && (!known || (user?.uid === mine.uid && !booking))) return; // still fetching this phone's booking
   for (const link of document.querySelectorAll('#wait-whatsapp')) {
     link.hidden = !settings.whatsapp;
-    if (settings.whatsapp) link.href = whatsapp(settings.whatsapp, 'Hi, I’d like to stay at Berkeley Bungalow.');
+    if (settings.whatsapp) link.href = whatsapp(settings.whatsapp, 'Hi, I’d like to stay at the Berkeley Bungalow.');
   }
   if (booking) {
     show('mine');

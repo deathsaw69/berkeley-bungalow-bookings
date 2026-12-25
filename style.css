@@ -59,6 +59,7 @@ button { cursor: pointer; }
 .site { --bar: 64px; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--bar); padding: 0 var(--m); background: var(--ground); color: var(--text); transition: background .4s, color .4s; }
 .brand { font: 24px/1 var(--title); text-decoration: none; padding: 12px 0; white-space: nowrap; transition: opacity .3s; }
+.brand small { color: inherit; font-size: .6em; }
 .bar nav { display: flex; align-items: center; gap: 8px; }
 .bar nav a { padding: 11px 10px; text-decoration: none; }
 .bar nav a[aria-current]:not(.btn) { text-decoration: underline; text-decoration-thickness: 1.5px; }
@@ -81,7 +82,7 @@ button { cursor: pointer; }
   .browse .home-link { display: block; }
   .browse .bar nav { flex: 1; }
   .browse .bar nav .btn { flex: 1; min-height: 50px; margin-left: 10px; }
-  .browse .hero { height: 100%; padding-top: 16px; padding-bottom: 12px; }
+  .browse .hero { height: 100%; }
   .browse .plate { padding-top: 20px; padding-bottom: 14px; }
   .half .reach { margin-top: 14px; }
   .half .reach div { padding-block: 7px; }
@@ -97,18 +98,21 @@ button { cursor: pointer; }
 
 /* ---------- first screen: line, picture, name, all on one measure ---------- */
 
-.hero { display: flex; flex-direction: column; justify-content: center; padding: 4px var(--m) 24px; container-type: inline-size; }
-.strap { display: flex; align-items: center; gap: 16px; font-size: 13.5px; line-height: 1.3; font-weight: 500; letter-spacing: .17em; text-transform: uppercase; white-space: nowrap; }
+.hero { display: flex; flex-direction: column; padding: 0 var(--m); container-type: inline-size; }
+.strap { display: flex; align-items: center; gap: 16px; padding: 11px 0 10px; font-size: 13.5px; line-height: 1.3; font-weight: 500; letter-spacing: .17em; text-transform: uppercase; white-space: nowrap; }
 .strap::before, .strap::after { content: ''; flex: 1; height: 2px; background: currentColor; }
-/* Edge to edge and at the photo's own shape, so the whole house shows. Where that is too tall, it gives up some sky and yard. */
-.hero .pic { flex: 0 1 83vw; min-height: 170px; margin: 18px calc(-1 * var(--m)) 16px; }
-.hero h1 { font-size: 22.35cqw; line-height: .87; text-transform: uppercase; white-space: nowrap; }
-.hero h1 span { display: block; }
-.hero h1 span:first-child { letter-spacing: .0515em; }
-/* The arrow sits in a notch cut from the corner of the picture. */
-.down { position: absolute; right: 0; bottom: 0; width: 56px; height: 56px; display: grid; place-items: center; background: var(--ground); color: var(--text); }
+/* Edge to edge, and all the height that is left. The whole house always shows: a taller frame only adds sky, up to all there is of it. */
+.hero .pic { flex: 1 1 0; min-height: 170px; max-height: 146vw; margin: 0 calc(-1 * var(--m)); }
+.hero .pic img { object-position: 50% 100%; }
+/* Both words are set the same size, so "the" fits the space in front of the shorter one. The odd margins take out the letters' own side gaps. */
+.hero h1 { position: relative; width: 4.452em; margin: auto; padding-top: 15px; font-size: 17cqw; line-height: .8; text-align: right; text-transform: uppercase; white-space: nowrap; }
+.hero h1 span { display: block; margin: 0 .0231em 0 -.0313em; }
+.hero h1 span + span { margin-top: .035em; }
+.hero h1 small { position: absolute; left: 0; margin-top: -.1em; color: inherit; font-size: .25em; line-height: 1; text-transform: none; }
+.down { flex: none; height: 42px; display: grid; place-items: center; }
 .down:focus-visible { outline-offset: -6px; }
-.down svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.down svg { width: 24px; height: 8px; }
+.down svg, .more svg { fill: none; stroke: currentColor; stroke-width: 1.75; overflow: visible; }
 
 /* ---------- half picture, half words ---------- */
 
@@ -116,12 +120,17 @@ button { cursor: pointer; }
 .reel { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .reel::-webkit-scrollbar { display: none; }
 .reel .pic { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; cursor: zoom-in; }
+.reel, .more { grid-area: 1 / 1; }
+.reel.nudge .pic { animation: nudge 1.3s; }
+@keyframes nudge { 0%, 52%, 100% { transform: none; animation-timing-function: ease-in-out; } 26% { transform: translateX(-60px); animation-timing-function: ease-in-out; } 74% { transform: translateX(-20px); animation-timing-function: ease-in-out; } }
+.more { place-self: end; z-index: 1; width: 72px; height: 56px; padding: 0; border: 0; display: grid; place-items: center; background: radial-gradient(closest-side, rgb(0 0 0 / .5), transparent); color: #fff; } /* white on a soft shadow, so it shows on any photo */
+.more:focus-visible { outline-color: #fff; outline-offset: -8px; }
+.more svg { width: 26px; height: 12px; transition: transform .3s; }
+.more.back svg { transform: scaleX(-1); }
 .half .words { padding: 22px var(--m) 10px; }
 .half h2 { font-size: clamp(38px, 12.3vw, 76px); line-height: .98; }
 .half .words p { font: clamp(20px, 6.3vw, 40px)/1.28 var(--title); margin-top: 12px; max-width: none; }
 .half .words .price { font: 600 clamp(14px, 3.7vw, 19px)/1.4 Cabin, sans-serif; margin-top: 14px; }
-.half .words p a { text-decoration-thickness: 1.5px; text-underline-offset: .2em; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); transition: text-decoration-color .3s; }
-.half .words p a[aria-current] { text-decoration-thickness: 3px; text-decoration-color: currentColor; }
 
 /* ---------- one picture, one title, one line ---------- */
 
@@ -223,18 +232,20 @@ button { cursor: pointer; }
   .home { display: block; position: relative; }
   .home .screens { height: 100%; }
   .home .bar { position: absolute; inset: 0 0 auto auto; width: 50%; z-index: 1; } /* it belongs to the words' half */
-  .home .hero { padding-top: 68px; }
   .half { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); }
   .half .words { display: grid; align-content: center; padding: calc(var(--bar) + 16px) var(--m) 40px; }
   .half h2 { font-size: clamp(40px, 6.9vw, 140px); line-height: .96; }
   .half .words p { font-size: clamp(20px, 2.6vw, 54px); line-height: 1.26; margin-top: .75em; }
   .half .words .price { font-size: clamp(16px, 1.3vw, 24px); margin-top: 1.4em; }
-  .hero h1 { font-size: 11.42cqw; line-height: .8; padding-top: 6px; margin-left: -.035em; }
-  .hero h1 span { display: inline; }
-  .hero h1 span:first-child { letter-spacing: 0; }
-  .hero .pic { flex: 1 1 0; margin: 14px 0; }
-  .hero .pic img { object-position: 50% 53% !important; }
-  .down { width: 68px; height: 68px; }
+  .home .strap { height: var(--bar); width: calc(50cqw - var(--m)); padding: 0; } /* level with the menu */
+  .hero .pic { margin: 0; }
+  .hero .pic img { object-position: 50% 53%; }
+  .hero h1 { display: flex; width: auto; margin: 0; padding-top: 18px; font-size: calc(100cqw / 9.4); }
+  .hero h1 span, .hero h1 span + span { margin: 0 0 0 .29em; }
+  .hero h1 small { position: static; margin: -.1em 0 0; font-size: .38em; }
+  .hero h1 small + span { margin-left: .06em; }
+  .down { height: 52px; }
+  .down svg { width: 32px; }
   .plate { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: var(--m); padding: 4px var(--m) var(--m); }
   .plate > .words { grid-area: 1 / 1; align-self: end; }
   .plate > .pic, .plate > .pics { grid-area: 1 / 2; }

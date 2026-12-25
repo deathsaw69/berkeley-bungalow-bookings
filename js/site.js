@@ -35,7 +35,7 @@ if (settings) {
   }
   if (settings.whatsapp) {
     for (const link of document.querySelectorAll('[data-whatsapp]')) {
-      link.href = whatsapp(settings.whatsapp, 'Hi, I have a question about staying at Berkeley Bungalow.');
+      link.href = whatsapp(settings.whatsapp, 'Hi, I have a question about staying at the Berkeley Bungalow.');
       link.hidden = false;
     }
   }

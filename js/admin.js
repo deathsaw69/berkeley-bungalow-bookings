@@ -25,7 +25,7 @@ const soon = b => {
   if (b.from < t && b.to > t) return 'Staying now';
   return '';
 };
-const confirmation = b => `Hi ${b.name}, your stay at Berkeley Bungalow is booked.
+const confirmation = b => `Hi ${b.name}, your stay at the Berkeley Bungalow is booked.
 
 Check in: ${longDay(b.from)}${settings.in ? `, from ${settings.in}` : ''}
 Check out: ${longDay(b.to)}${settings.out ? `, by ${settings.out}` : ''}
@@ -52,7 +52,7 @@ function entry(b) {
   const price = b.s === 'paid' ? quote(settings, b.from, b.to, roomList(b.rooms)).total : 0;
   const due = (b.total || 0) - (b.advance || 0);
   const chat = (words, text, main) => b.phone && html`<a class="btn${main ? '' : ' pale'}" target="_blank" rel="noopener" href="${whatsapp(b.phone, text)}">${words}</a>`;
-  const hello = `Hi ${b.name}, this is Berkeley Bungalow, about your booking for ${shortDay(b.from)} to ${shortDay(b.to)}.`;
+  const hello = `Hi ${b.name}, this is the Berkeley Bungalow, about your booking for ${shortDay(b.from)} to ${shortDay(b.to)}.`;
   const past = b.to < today();
   const slot = b.s === 'hold' && nights[b.from]?.[roomList(b.rooms)[0]];
   const held = slot && slot.b === b.id && !lapsed(slot, db.now()) && slot.t + HOLD_MS;
@@ -99,7 +99,7 @@ function list() {
   const more = (title, items) => items.length > 0 && html`<details class="more" data-k="${title}"${raw(openNow.has(title) ? ' open' : '')}><summary>${title} (${items.length})</summary>${items.map(entry)}</details>`;
   const openNow = new Set([...app.querySelectorAll('details[open]')].map(d => d.dataset.k));
   const waiting = asked.length + check.length;
-  document.title = `${waiting ? `(${waiting}) ` : ''}Bookings: Berkeley Bungalow`;
+  document.title = `${waiting ? `(${waiting}) ` : ''}Bookings: The Berkeley Bungalow`;
   app.innerHTML = html`
     <div class="logbar"><h1>Bookings</h1><nav><a class="btn" href="#add">Add a booking</a><a class="btn pale" href="#rates">Rates and details</a></nav></div>
     ${news && html`<div class="notice${news.bad ? '' : ' good'}" role="status"><b>${news.text}</b>${news.link && html`<div class="actions" style="margin-top:10px"><a class="btn" target="_blank" rel="noopener" href="${news.link}">${news.words}</a></div>`}</div>`}
@@ -296,7 +296,7 @@ function rates() {
 /* ---------- signing in ---------- */
 
 function door(problem = '') {
-  document.title = 'Bookings: Berkeley Bungalow';
+  document.title = 'Bookings: The Berkeley Bungalow';
   app.innerHTML = html`<h1>Your bookings</h1>
     <form class="form" id="door" style="max-width:400px">
       <label class="field"><span>Email</span><input id="email" type="email" autocomplete="username" required></label>

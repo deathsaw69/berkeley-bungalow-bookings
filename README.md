@@ -1,6 +1,6 @@
 # Berkeley Bungalow
 
-The website for Berkeley Bungalow in Pollibetta, Coorg. Guests see which nights and rooms are free, hold them for 30 minutes, pay the advance by UPI and send the reference number. The owner checks the payment and confirms.
+The website for the Berkeley Bungalow in Pollibetta, Coorg. Guests see which nights and rooms are free, hold them for 30 minutes, pay the advance by UPI and send the reference number. The owner checks the payment and confirms.
 
 Until the owner has saved rates and a UPI ID, guests send a request instead. It holds no nights. The owner messages them with the price and confirms it in the booking log.
 
@@ -19,7 +19,7 @@ Rates, UPI ID, WhatsApp number, check-in times and cancellation terms are all se
 
 The gallery shows one group of photos to a screen. To add photos, put them in `photos/` (1600 px wide or more looks best), with a copy 1200 px wide in `photos/small/` for phones, and list them in `photos.js`.
 
-The home page is in `index.html`. Each section is half picture and half words, and each underlined phrase links to the photo whose `id` it names. To add a photo to a section, add a `<figure>` with a new `id`, then link a phrase to it. Two or three to a section works best. The colour behind the words is the second word in the section's `class`: `wall`, `oxide`, `tile`, `night`, `lamp`, `green` or `cream`.
+The home page is in `index.html`. Each section is half photo and half words. To add a photo to a section, add a `<figure>` to its `reel`. Two or three to a section works best, and a small arrow and a nudge show guests that they can swipe. The colour behind the words is the second word in the section's `class`: `wall`, `oxide`, `tile`, `night`, `lamp`, `green` or `cream`. On phones the first page uses `above-tall.webp`, which is `above.webp` with more sky added on top.
 
 ## Setting it up
 

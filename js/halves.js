@@ -1,4 +1,4 @@
-// Half photo, half words. The photos are swiped sideways: a small arrow says there are more, and the first one nudges aside to show it.
+// Half photo, half words. The photos are swiped sideways, and the first one nudges aside to show it. With a mouse there is an arrow.
 import { opener } from './viewer.js';
 const screens = document.querySelector('.screens');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,13 +14,11 @@ for (const half of document.querySelectorAll('.half')) {
   });
   new ResizeObserver(() => reel.scrollTo({ left: now * reel.clientWidth, behavior: 'instant' })).observe(reel);
 
-  let timer = 0, nudged = pics.length < 2;
-  const stop = () => { clearTimeout(timer); nudged = true; reel.classList.remove('nudge'); };
+  let timer = 0, swiped = pics.length < 2; // it nudges on every visit, until the guest has swiped here
+  const hush = () => { clearTimeout(timer); timer = 0; reel.classList.remove('nudge'); };
   const nudge = async () => {
     await photo(1).decode().catch(() => {}); // so that a photo shows at the edge, not a blank
-    if (nudged || still.matches) return;
-    nudged = true;
-    reel.classList.add('nudge');
+    if (timer && !still.matches) reel.classList.add('nudge');
   };
 
   if (pics.length > 1) {
@@ -34,17 +32,17 @@ for (const half of document.querySelectorAll('.half')) {
       more.setAttribute('aria-label', last ? 'First photo' : 'Next photo');
     };
     more.addEventListener('click', () => {
-      stop();
       const to = (now + 1) % pics.length;
       photo(to).loading = 'eager';
       reel.scrollTo({ left: to * reel.clientWidth, behavior: still.matches ? 'instant' : 'smooth' });
     });
     reel.addEventListener('scroll', () => {
-      stop();
+      swiped = true;
+      hush();
       now = Math.round(reel.scrollLeft / reel.clientWidth);
       point();
     }, { passive: true });
-    reel.addEventListener('pointerdown', stop);
+    reel.addEventListener('pointerdown', hush);
     reel.addEventListener('animationend', () => reel.classList.remove('nudge'));
     point();
     reel.after(more);
@@ -52,10 +50,10 @@ for (const half of document.querySelectorAll('.half')) {
 
   // Have this section's and the next one's photos ready, and start the clock once the section is in view.
   new IntersectionObserver(([e]) => {
-    clearTimeout(timer);
+    hush();
     if (!e.isIntersecting) return;
     for (const s of [half, half.nextElementSibling]) s?.querySelectorAll('img').forEach(i => { i.loading = 'eager'; });
-    if (!nudged) timer = setTimeout(nudge, WAIT);
+    if (!swiped) timer = setTimeout(nudge, WAIT);
   }, { root: screens, threshold: .7 }).observe(half);
 }
 // The first section's photos come right after the front page.

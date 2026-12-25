@@ -19,7 +19,7 @@ Rates, UPI ID, WhatsApp number, check-in times and cancellation terms are all se
 
 The gallery shows one group of photos to a screen. To add photos, put them in `photos/` (1600 px wide or more looks best), with a copy 1200 px wide in `photos/small/` for phones, and list them in `photos.js`.
 
-The home page is in `index.html`. Each section is half photo and half words. To add a photo to a section, add a `<figure>` to its `reel`. Two or three to a section works best, and a nudge after two seconds shows guests that they can swipe. With a mouse there is a small arrow instead. The colour behind the words is the second word in the section's `class`: `wall`, `oxide`, `tile`, `night`, `lamp`, `green` or `cream`. On phones the first page uses `above-tall.webp`, which is `above.webp` with more sky added on top.
+The home page is in `index.html`. Each section is half photo and half words. To add a photo to a section, add a `<figure>` to its `reel`. Two or three to a section works best, and a nudge after two seconds shows guests that they can swipe. With a mouse there is a small arrow instead. The colour behind the words is the second word in the section's `class`: `wall`, `oxide`, `tile`, `night`, `lamp`, `green` or `cream`. On phones the first page uses `above-day-tall.webp`, which is `above-day.webp` with more sky on top. The sky in both was changed: the colours and clouds come from the real sky in `yard.webp`. Browsers keep photos for a week, so give a changed photo a new file name.
 
 ## Setting it up
 

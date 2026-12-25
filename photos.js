@@ -4,7 +4,7 @@
 // at says which part to keep when a photo is cropped to fit: across, then down.
 export default [
   { title: 'The house', tone: 'wall', photos: [
-    { file: 'above.webp', w: 1800, h: 1494, text: 'The bungalow from above', at: '30% 60%' },
+    { file: 'above-day.webp', w: 1800, h: 1494, text: 'The bungalow from above', at: '30% 60%' },
     { file: 'front.webp', w: 1600, h: 1066, text: 'The front steps' },
     { file: 'yard.webp', w: 1600, h: 1066, text: 'The yard', at: '20% 50%' },
   ] },

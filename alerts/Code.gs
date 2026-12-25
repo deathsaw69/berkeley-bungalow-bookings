@@ -4,10 +4,7 @@
 // booking log and hands it to pingwa.dev, which sends it on WhatsApp. If that fails, the same alert comes by email.
 // Alerts never carry a guest's name or number. The pingwa key stays in this script's private properties.
 //
-// To begin, put the number here in the private copy, never in the public one, then run "start".
-// Names that end in _ are helpers. The editor leaves them out of its Run menu.
-
-const NUMBER = ''; // such as '+91 98765 43210'
+// To begin, run "start". Names that end in _ are helpers. The editor leaves them out of its Run menu.
 
 const DATA = 'https://berkeley-bungalow-5d0c1-default-rtdb.asia-southeast1.firebasedatabase.app/';
 const LOG = 'https://berkeley-bungalow-bookings.web.app/admin';
@@ -19,16 +16,16 @@ const me_ = () => Session.getEffectiveUser().getEmail();
 /* ---------- on and off ---------- */
 
 function start() {
-  const number = '+' + NUMBER.replace(/\D/g, '');
-  if (!/^\+\d{11,15}$/.test(number)) throw new Error('Put your WhatsApp number in NUMBER first, with +91 in front.');
   const { bookings } = look_(true); // stops here if this Google account can't open the bookings
-  const key = join_(number);
+  const { id, claim_token, wa_link } = answer_(ask_('registrations', 'post', { key_name: 'berkeley-bungalow' }));
+  const told = JSON.stringify(bookings.map(b => b.key)); // what is in the log already is not news
   store.deleteAllProperties();
-  store.setProperties({ key, told: JSON.stringify(bookings.map(b => b.key)) }); // what is in the log already is not news
+  store.setProperties({ told, joining: JSON.stringify({ id, claim_token, until: Date.now() + 1800e3 }) });
   removeTriggers_();
   ScriptApp.newTrigger('check').timeBased().everyMinutes(1).create();
-  send_('Booking alerts for the Berkeley Bungalow are on. You will get a message here for every new booking.', 'start-' + Date.now());
-  console.log('Done. Your booking alerts are on.');
+  const text = `On the phone that should get the booking alerts, open this link and press send in WhatsApp:\n\n${wa_link}\n\nIt works for 30 minutes. A minute later, a message there will say that the alerts are on.`;
+  email_('Turn on your booking alerts', text);
+  console.log(text);
 }
 
 // Also asks pingwa to delete the number and everything else it keeps.
@@ -41,18 +38,17 @@ function stop() {
 
 const removeTriggers_ = () => ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
 
-// pingwa gives out a key once the owner has sent it a message from that number.
-function join_(number) {
-  const { id, claim_token, wa_link } = answer_(ask_('registrations', 'post', { phone_e164: number, key_name: 'berkeley-bungalow' }));
-  const text = `On the phone with ${number}, open this link and press send in WhatsApp. It works for five minutes.\n\n${wa_link}`;
-  MailApp.sendEmail(me_(), 'Turn on your booking alerts', text);
-  console.log(text);
-  const mine = { headers: { 'X-Claim-Token': claim_token } };
-  for (let tries = 0; tries < 58; tries++) {
-    Utilities.sleep(5000);
-    if (answer_(ask_('registrations/' + id, 'get', null, mine)).status === 'verified') return answer_(ask_(`registrations/${id}/claim`, 'post', {}, mine)).api_key;
+// The phone that sends pingwa the code in the link is the one that gets the alerts. This script then gets a key to send them with.
+function join_() {
+  const { id, claim_token, until } = JSON.parse(store.getProperty('joining')), mine = { headers: { 'X-Claim-Token': claim_token } };
+  if (Date.now() > until) {
+    removeTriggers_();
+    store.deleteAllProperties();
+    return email_('Your booking alerts are still off', 'The link ran out before a message came from your phone. Run "start" again to get a new one.');
   }
-  throw new Error('No message came from that number within five minutes. Press Run to get a new link.');
+  if (answer_(ask_('registrations/' + id, 'get', null, mine)).status !== 'verified') return;
+  store.setProperty('key', answer_(ask_(`registrations/${id}/claim`, 'post', {}, mine)).api_key).deleteProperty('joining');
+  send_('Booking alerts for the Berkeley Bungalow are on. You will get a message here for every new booking.', 'start-' + id);
 }
 
 /* ---------- every minute ---------- */
@@ -61,6 +57,8 @@ function check() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
   try {
+    if (store.getProperty('joining')) join_();
+    if (!store.getProperty('key')) return;
     tell_();
     followUp_();
     if (store.getProperty('down')) store.deleteProperty('down').deleteProperty('warned');

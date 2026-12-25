@@ -27,8 +27,8 @@ The owner can get a WhatsApp message for every new request or payment. `alerts/C
 
 1. Open [script.new](https://script.new), signed in to the Google account that the Firebase project is in.
 2. Under **Project Settings**, tick **Show "appsscript.json" manifest file in editor**. Then paste `alerts/appsscript.json` and `alerts/Code.gs` into the two files.
-3. Put the WhatsApp number in `NUMBER`, in that copy only. This repository is public.
-4. Run `start` and allow it. It emails a link. Open that link on the phone with that number, and press send.
+3. Run `start` and allow it. It emails you a link.
+4. Open that link on the phone that should get the alerts, and press send in WhatsApp. No number goes in the code.
 
 Run `stop` to turn the alerts off. It also asks pingwa to delete the number.
 

@@ -2,6 +2,8 @@
 
 The website for Berkeley Bungalow in Pollibetta, Coorg. Guests see which nights and rooms are free, hold them for 30 minutes, pay the advance by UPI and send the reference number. The owner checks the payment and confirms.
 
+Until the owner has saved rates and a UPI ID, guests send a request instead. It holds no nights. The owner messages them with the price and confirms it in the booking log.
+
 | Page | For |
 |---|---|
 | `index.html` | Home |

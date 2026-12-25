@@ -50,10 +50,12 @@ const rate = (settings, key, day) => {
   const r = settings.rates?.[key];
   return (r && ((isWeekend(day) && r.end) || r.day)) || 0;
 };
+const isPriced = settings => ['house', ...ROOMS].some(k => settings.rates?.[k]?.day);
+// Once there are rates, only what has a rate can be booked.
 export const canSell = (settings, rooms) =>
   rooms.length > 0 &&
-  ((rooms.length === ROOMS.length && Boolean(settings.rates?.house?.day)) ||
-    rooms.every(r => settings.rates?.[r]?.day));
+  (!isPriced(settings) || (rooms.length === ROOMS.length && Boolean(settings.rates.house?.day)) ||
+    rooms.every(r => settings.rates[r]?.day));
 export const quote = (settings, from, to, rooms) => {
   const all = rooms.length === ROOMS.length;
   let total = 0;
@@ -63,10 +65,10 @@ export const quote = (settings, from, to, rooms) => {
   const advance = Math.ceil((total * (settings.advance ?? 50)) / 100);
   return { total, advance, balance: total - advance };
 };
-// Guests can book once there is a price to charge and somewhere to pay it.
-export const isOpen = settings =>
-  Boolean(settings && settings.open !== false && settings.upi &&
-    ['house', ...ROOMS].some(k => settings.rates?.[k]?.day));
+// Guests can book unless the owner has switched it off. With a price to charge and somewhere to pay it, they pay the advance
+// on the site. Until then they send a request, and the owner replies with the price.
+export const isOpen = settings => Boolean(settings && settings.open !== false);
+export const takesPayment = settings => Boolean(isOpen(settings) && settings.upi && isPriced(settings));
 export const rupees = n => '₹' + Math.round(n || 0).toLocaleString('en-IN');
 
 /* ---------- words ---------- */

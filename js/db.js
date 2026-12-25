@@ -35,17 +35,25 @@ export const watchUser = got => onAuthStateChanged(auth, u => got(u && { uid: u.
 
 export const watchBooking = (uid, id, got, failed) => onValue(ref(db, `bookings/${uid}/${id}`), s => got(s.val()), failed);
 
-// Writes the booking and holds its nights in one step. If any night has gone, the database refuses the lot.
-export async function holdDates(b) {
+async function begin(b, s) {
   await auth.authStateReady();
   const { uid } = auth.currentUser || (await signInAnonymously(auth)).user;
   const id = push(child(ref(db), 'bookings')).key;
-  const booking = { ...b, rooms: Object.fromEntries(b.rooms.map(r => [r, true])), s: 'hold', t: serverTimestamp(), src: 'Website' };
+  return { uid, id, entry: { [`bookings/${uid}/${id}`]: { ...b, rooms: Object.fromEntries(b.rooms.map(r => [r, true])), s, t: serverTimestamp(), src: 'Website' } } };
+}
+
+// Sends the owner a request. The nights stay open to others until the owner confirms it.
+export async function askForDates(b) {
+  const { uid, id, entry } = await begin(b, 'asked');
+  await update(ref(db), entry);
+  return { uid, id };
+}
+
+// Writes the booking and holds its nights in one step. If any night has gone, the database refuses the lot.
+export async function holdDates(b) {
+  const { uid, id, entry } = await begin(b, 'hold');
   try {
-    await update(ref(db), {
-      [`bookings/${uid}/${id}`]: booking,
-      ...each(b.from, b.to, b.rooms, () => ({ s: 'hold', t: serverTimestamp(), u: uid, b: id })),
-    });
+    await update(ref(db), { ...entry, ...each(b.from, b.to, b.rooms, () => ({ s: 'hold', t: serverTimestamp(), u: uid, b: id })) });
   } catch (e) {
     if (refused(e)) return null;
     throw e;
@@ -101,6 +109,8 @@ export const watchBookings = (got, failed) => onValue(ref(db, 'bookings'), s => 
 
 export const confirmBooking = b => update(ref(db), {
   [`bookings/${b.uid}/${b.id}/s`]: 'confirmed',
+  [`bookings/${b.uid}/${b.id}/total`]: b.total || 0,
+  [`bookings/${b.uid}/${b.id}/advance`]: b.advance || 0,
   [`bookings/${b.uid}/${b.id}/clash`]: null,
   ...each(b.from, b.to, b.rooms, () => ({ s: 'booked', t: serverTimestamp(), u: b.uid, b: b.id })),
 });

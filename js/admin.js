@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { picker } from './picker.js';
 import {
-  $, html, raw, ROOMS, PER_ROOM, MAP, today, addDays, nightsOf, quote, isOpen, isTaken, lapsed, rupees, count, shortDay, longDay, clock, stamp, HOLD_MS,
+  $, html, raw, ROOMS, PER_ROOM, MAP, today, addDays, nightsOf, quote, isOpen, takesPayment, isTaken, lapsed, rupees, count, shortDay, longDay, clock, stamp, HOLD_MS,
   roomList, roomName, roomNames, phoneDigits, showPhone, whatsapp,
 } from './core.js';
 
@@ -29,13 +29,12 @@ const confirmation = b => `Hi ${b.name}, your stay at Berkeley Bungalow is booke
 
 Check in: ${longDay(b.from)}${settings.in ? `, from ${settings.in}` : ''}
 Check out: ${longDay(b.to)}${settings.out ? `, by ${settings.out}` : ''}
-Rooms: ${roomNames(settings, b.rooms)}, ${count(b.guests || 1, 'guest')}
-Advance received: ${rupees(b.advance)}${b.total > b.advance && !b.settled ? `\nBalance: ${rupees(b.total - b.advance)}` : ''}
+Rooms: ${roomNames(settings, b.rooms)}, ${count(b.guests || 1, 'guest')}${b.advance ? `\nAdvance received: ${rupees(b.advance)}` : ''}${b.total > (b.advance || 0) && !b.settled ? `\nBalance: ${rupees(b.total - (b.advance || 0))}` : ''}
 
 Map: ${MAP}`;
 const calendarLink = b => {
   const text = `${b.name}, ${roomNames(settings, b.rooms)}`;
-  const details = [showPhone(b.phone), b.guests && count(b.guests, 'guest'), `Total ${rupees(b.total)}, advance ${rupees(b.advance)}`, b.note].filter(Boolean).join('\n');
+  const details = [showPhone(b.phone), b.guests && count(b.guests, 'guest'), b.total && `Total ${rupees(b.total)}, advance ${rupees(b.advance)}`, b.note].filter(Boolean).join('\n');
   const q = new URLSearchParams({ action: 'TEMPLATE', text, details, location: MAP, dates: [b.from, b.to].map(d => d.replaceAll('-', '')).join('/') });
   return 'https://calendar.google.com/calendar/render?' + q;
 };
@@ -49,7 +48,7 @@ const holder = slot => bookings.find(b => b.id === slot.b)?.name || 'another boo
 function entry(b) {
   const nightsText = count(nightsOf(b.from, b.to).length, 'night');
   const block = b.src === BLOCKED;
-  const clash = ['paid', 'hold'].includes(b.s) ? conflicts(b)[0] : null;
+  const clash = ['asked', 'paid', 'hold'].includes(b.s) ? conflicts(b)[0] : null;
   const price = b.s === 'paid' ? quote(settings, b.from, b.to, roomList(b.rooms)).total : 0;
   const due = (b.total || 0) - (b.advance || 0);
   const chat = (words, text, main) => b.phone && html`<a class="btn${main ? '' : ' pale'}" target="_blank" rel="noopener" href="${whatsapp(b.phone, text)}">${words}</a>`;
@@ -58,6 +57,7 @@ function entry(b) {
   const slot = b.s === 'hold' && nights[b.from]?.[roomList(b.rooms)[0]];
   const held = slot && slot.b === b.id && !lapsed(slot, db.now()) && slot.t + HOLD_MS;
   const act = {
+    asked: html`${chat('Message on WhatsApp', hello, true)}${!clash && html`<button class="btn pale" data-do="agree">Confirm booking</button>`}<button class="link" data-do="ask">Decline</button>`,
     paid: html`${!clash && html`<button class="btn" data-do="confirm">Confirm booking</button>`}${chat('WhatsApp', hello)}<button class="link" data-do="ask">Decline</button>`,
     hold: html`${chat('WhatsApp', hello)}${!clash && html`<button class="btn pale" data-do="confirm">They’ve paid, confirm</button>`}<button class="link" data-do="ask">Cancel</button>`,
     confirmed: block ? html`<button class="link" data-do="ask">Unblock these dates</button>` : html`
@@ -67,7 +67,7 @@ function entry(b) {
       ${!past && html`<button class="link" data-do="ask">Cancel booking</button>`}`,
     cancelled: '',
   }[b.s];
-  return html`<article class="entry${b.s === 'paid' ? ' check' : ''}" data-id="${b.id}">
+  return html`<article class="entry${['asked', 'paid'].includes(b.s) ? ' check' : ''}" data-id="${b.id}">
     <div class="when num">${span(b.from, b.to)}<small>${soon(b) && b.s === 'confirmed' ? html`<b>${soon(b)}</b>, ` : ''}${nightsText}</small></div>
     <div>
       <h3>${block ? 'Blocked' : b.name}</h3>
@@ -76,6 +76,7 @@ function entry(b) {
       ${b.note && html`<p>“${b.note}”</p>`}
       ${!block && b.total > 0 && html`<div class="money num"><span>Total <b>${rupees(b.total)}</b></span><span>${b.s === 'confirmed' || b.s === 'cancelled' ? 'Advance' : 'Advance due'} <b>${rupees(b.advance)}</b></span>${due > 0 && html`<span>${b.settled ? 'Balance paid' : 'Balance'} <b>${rupees(due)}</b></span>`}</div>`}
       ${b.ref && html`<p>UPI reference <b class="num">${b.ref}</b>${b.paidAt && `, sent ${stamp(b.paidAt)}`}</p>`}
+      ${b.s === 'asked' && html`<p class="quiet">Sent ${stamp(b.t)}</p>`}
       ${b.s === 'hold' && html`<p class="quiet">${held ? `Paying now, held until ${clock(held)}` : 'The 30 minutes ran out'}</p>`}
       ${clash && html`<p class="warn">These dates now belong to ${holder(clash)}. Offer other dates${b.s === 'paid' ? ' or return the advance' : ''}.</p>`}
       ${price > 0 && price !== b.total && html`<p class="warn">Your rates come to ${rupees(price)} for this stay, but this booking says ${rupees(b.total)}. Check before you confirm.</p>`}
@@ -89,6 +90,7 @@ function entry(b) {
 function list() {
   const t = today(), byArrival = (a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.t - b.t);
   const pickBy = test => bookings.filter(test);
+  const asked = pickBy(b => b.s === 'asked' && b.to >= t).sort((a, b) => a.t - b.t);
   const check = pickBy(b => b.s === 'paid').sort((a, b) => a.paidAt - b.paidAt);
   const next = pickBy(b => b.s === 'confirmed' && b.to >= t).sort(byArrival);
   const past = pickBy(b => b.s === 'confirmed' && b.to < t).sort(byArrival).reverse();
@@ -96,11 +98,14 @@ function list() {
   const gone = pickBy(b => b.s === 'cancelled').sort((a, b) => b.t - a.t);
   const more = (title, items) => items.length > 0 && html`<details class="more" data-k="${title}"${raw(openNow.has(title) ? ' open' : '')}><summary>${title} (${items.length})</summary>${items.map(entry)}</details>`;
   const openNow = new Set([...app.querySelectorAll('details[open]')].map(d => d.dataset.k));
-  document.title = `${check.length ? `(${check.length}) ` : ''}Bookings: Berkeley Bungalow`;
+  const waiting = asked.length + check.length;
+  document.title = `${waiting ? `(${waiting}) ` : ''}Bookings: Berkeley Bungalow`;
   app.innerHTML = html`
     <div class="logbar"><h1>Bookings</h1><nav><a class="btn" href="#add">Add a booking</a><a class="btn pale" href="#rates">Rates and details</a></nav></div>
     ${news && html`<div class="notice${news.bad ? '' : ' good'}" role="status"><b>${news.text}</b>${news.link && html`<div class="actions" style="margin-top:10px"><a class="btn" target="_blank" rel="noopener" href="${news.link}">${news.words}</a></div>`}</div>`}
-    ${!isOpen(settings) && html`<div class="notice"><b>Guests can’t book on the website yet.</b>${settings.open === false ? 'You’ve switched website bookings off.' : 'Add your rates and UPI ID to open it.'}<div class="actions" style="margin-top:12px"><a class="btn" href="#rates">${settings.open === false ? 'Change that' : 'Add rates and UPI ID'}</a></div></div>`}
+    ${!isOpen(settings) && html`<div class="notice"><b>Guests can’t book on the website.</b>You’ve switched website bookings off.<div class="actions" style="margin-top:12px"><a class="btn" href="#rates">Change that</a></div></div>`}
+    ${isOpen(settings) && !takesPayment(settings) && html`<div class="notice"><b>Guests can send requests, but they don’t see a price.</b>Add your rates and UPI ID, and they’ll see prices and pay the advance on the website.<div class="actions" style="margin-top:12px"><a class="btn" href="#rates">Add rates and UPI ID</a></div></div>`}
+    ${asked.length > 0 && html`<h2>New requests</h2><p style="margin:-6px 0 16px">Message each guest with the price. Confirm once the advance reaches you.</p>${asked.map(entry)}`}
     ${check.length > 0 && html`<h2>Check these payments</h2><p style="margin:-6px 0 16px">Find each amount in your bank or UPI app first, then confirm.</p>${check.map(entry)}`}
     <h2>Coming up</h2>
     ${next.length ? next.map(entry) : html`<p>No confirmed stays yet. Share the booking page, or add one you took by phone.</p>`}
@@ -123,12 +128,28 @@ app.addEventListener('click', async e => {
     return $('.actions .btn', box).focus();
   }
   if (what === 'keep') return draw(true);
+  if (what === 'agree') { // a request has no price of its own, so take down what was agreed
+    const { total, advance } = b.total ? b : quote(settings, b.from, b.to, roomList(b.rooms));
+    $('.actions', box).innerHTML = html`<div class="fields" style="flex:1 1 100%">
+      <div class="pair">
+        <label class="field"><span>Total (₹)</span><input class="total" inputmode="numeric" maxlength="9" autocomplete="off" value="${total || ''}"></label>
+        <label class="field"><span>Advance received (₹)</span><input class="advance" inputmode="numeric" maxlength="9" autocomplete="off" value="${advance || ''}"></label>
+      </div>
+      <p class="err" role="alert"></p>
+      <div class="actions" style="margin:0"><button class="btn" data-do="confirm">Confirm booking</button><button class="btn pale" data-do="keep">Not yet</button></div></div>`;
+    return $('.total', box).focus();
+  }
+  const sums = { ...b };
+  if (what === 'confirm' && b.s === 'asked') {
+    for (const k of ['total', 'advance']) sums[k] = Number($('.' + k, box).value.replace(/[^\d]/g, '')) || 0;
+    if (sums.advance > sums.total) { $('.err', box).textContent = 'The advance is more than the total.'; return $('.advance', box).focus(); }
+  }
   button.disabled = true;
   try {
     if (what === 'confirm') {
       if (conflicts(b).length) return draw(true);
-      await db.confirmBooking(b);
-      news = { text: `${b.name}’s booking is confirmed.`, ...(b.phone && { link: whatsapp(b.phone, confirmation(b)), words: 'Send the confirmation on WhatsApp' }) };
+      await db.confirmBooking(sums);
+      news = { text: `${b.name}’s booking is confirmed.`, ...(b.phone && { link: whatsapp(b.phone, confirmation(sums)), words: 'Send the confirmation on WhatsApp' }) };
       draw(true);
       scrollTo(0, 0);
     }
@@ -263,7 +284,7 @@ function rates() {
     button.disabled = true;
     try {
       await db.saveSettings(next);
-      news = { text: isOpen(next) ? 'Saved. Guests can book on the website.' : 'Saved.' };
+      news = { text: takesPayment(next) ? 'Saved. Guests now see your prices and pay the advance on the website.' : 'Saved.' };
       location.hash = '';
     } catch {
       stop('That didn’t save. Check your connection and try again.');

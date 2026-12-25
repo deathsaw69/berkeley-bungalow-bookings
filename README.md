@@ -21,6 +21,17 @@ The gallery shows one group of photos to a screen. To add photos, put them in `p
 
 The home page is in `index.html`. Each section is half photo and half words. To add a photo to a section, add a `<figure>` to its `reel`. Two or three to a section works best, and a nudge after two seconds shows guests that they can swipe. With a mouse there is a small arrow instead. The colour behind the words is the second word in the section's `class`: `wall`, `oxide`, `tile`, `night`, `lamp`, `green` or `cream`. On phones the first page uses `above-day-tall.webp`, which is `above-day.webp` with more sky on top. The sky in both was changed: the colours and clouds come from the real sky in `yard.webp`. Browsers keep photos for a week, so give a changed photo a new file name.
 
+## WhatsApp alerts
+
+The owner can get a WhatsApp message for every new request or payment. `alerts/Code.gs` does this. It is not part of the website: it runs in the owner's own Google account, looks for something new every minute and passes it to [pingwa](https://pingwa.dev), which is free for 30 alerts a month. If WhatsApp doesn't take an alert, it comes by email. Alerts give the dates, rooms and number of guests, never a name or a phone number.
+
+1. Open [script.new](https://script.new), signed in to the Google account that the Firebase project is in.
+2. Under **Project Settings**, tick **Show "appsscript.json" manifest file in editor**. Then paste `alerts/appsscript.json` and `alerts/Code.gs` into the two files.
+3. Put the WhatsApp number in `NUMBER`, in that copy only. This repository is public.
+4. Run `start` and allow it. It emails a link. Open that link on the phone with that number, and press send.
+
+Run `stop` to turn the alerts off. It also asks pingwa to delete the number.
+
 ## Setting it up
 
 1. In [Firebase](https://console.firebase.google.com), create a project.
@@ -40,6 +51,7 @@ Firebase's free plan sends up to 360 MB a day, which is about 250 full visits fr
 - `nights/<date>/<room>`: whether a room is held, paid or booked that night. Anyone can read this. It holds no names.
   `r1` to `r4` only count the rooms. Guests choose how many, the site gives them any that are free for the whole stay, and you decide who sleeps where.
 - `bookings/<guest>/<id>`: names, numbers and payment references. Only the owner, and the guest who made the booking, can read one.
+- `bell`: the time of the last request or payment, so that the WhatsApp alerts know when to look. Only they can read it.
 
 A hold is written together with its nights in one step, and the rules refuse the lot if any of those nights is taken. Two guests can't hold the same room for the same night.
 

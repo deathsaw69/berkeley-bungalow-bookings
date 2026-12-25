@@ -34,6 +34,9 @@ export const watchUser = got => onAuthStateChanged(auth, u => got(u && { uid: u.
 
 /* ---------- guests ---------- */
 
+// Tells the owner's WhatsApp alerts (alerts/Code.gs) that there is something new. The booking stands without it.
+const ring = () => { set(ref(db, 'bell'), serverTimestamp()).catch(() => {}); };
+
 export const watchBooking = (uid, id, got, failed) => onValue(ref(db, `bookings/${uid}/${id}`), s => got(s.val()), failed);
 
 async function begin(b, s) {
@@ -47,6 +50,7 @@ async function begin(b, s) {
 export async function askForDates(b) {
   const { uid, id, entry } = await begin(b, 'asked');
   await update(ref(db), entry);
+  ring();
   return { uid, id };
 }
 
@@ -83,6 +87,7 @@ export async function markPaid(uid, id, b, upiRef) {
     // The hold ran out and someone else has these nights. Keep the payment details so the owner can sort it out.
     await update(ref(db), { ...claim, [at + 'clash']: true });
   }
+  ring();
 }
 
 export async function letGo(uid, id, b, nights) {

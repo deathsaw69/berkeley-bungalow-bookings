@@ -9,6 +9,9 @@
       ".read": true,
       ".write": "auth != null && root.child('owner').val() === auth.uid"
     },
+    "bell": {
+      ".write": "auth != null && newData.val() === now"
+    },
     "nights": {
       ".read": true,
       ".write": "auth != null && root.child('owner').val() === auth.uid",

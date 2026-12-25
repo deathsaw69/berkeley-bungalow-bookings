@@ -3,7 +3,7 @@
   "hosting": {
     "site": "berkeley-bungalow-bookings",
     "public": ".",
-    "ignore": ["firebase.json", "database.rules.json", "README.md", "**/.*", "**/.*/**", "**/node_modules/**"],
+    "ignore": ["firebase.json", "database.rules.json", "README.md", "alerts/**", "**/.*", "**/.*/**", "**/node_modules/**"],
     "cleanUrls": true,
     "trailingSlash": false,
     "headers": [

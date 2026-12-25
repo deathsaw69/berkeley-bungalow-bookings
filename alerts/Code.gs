@@ -16,6 +16,7 @@ const me_ = () => Session.getEffectiveUser().getEmail();
 /* ---------- on and off ---------- */
 
 function start() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL); // asks again if a permission was left unticked
   const { bookings } = look_(true); // stops here if this Google account can't open the bookings
   const { id, claim_token, wa_link } = answer_(ask_('registrations', 'post', { key_name: 'berkeley-bungalow' }));
   const told = JSON.stringify(bookings.map(b => b.key)); // what is in the log already is not news

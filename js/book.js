@@ -3,8 +3,8 @@ import * as db from './db.js';
 import { picker } from './picker.js';
 import { goTo } from './screens.js';
 import {
-  $, html, raw, today, addDays, nightsOf, quote, canSell, isOpen, takesPayment, rupees, count, oneLine, shortDay, longDay, clock,
-  roomList, roomNames, phoneDigits, whatsapp, copy, MAP, HOLD_MS, PER_ROOM, ROOMS,
+  $, html, raw, today, addDays, nightsOf, freeRooms, quote, sellsRooms, isOpen, takesPayment, rupees, count, oneLine, shortDay, longDay, clock,
+  roomList, roomCount, isWhole, roomText, phoneDigits, whatsapp, copy, MAP, HOLD_MS, PER_ROOM, ROOMS,
 } from './core.js';
 import qrcode from '../vendor/qrcode.js';
 
@@ -27,30 +27,33 @@ const show = next => {
 const pick = picker({
   dates: $('#calendar'), said: $('#said'), rooms: $('#room-list'),
   min: addDays(today(), 1),
-  sells: rooms => Boolean(settings) && canSell(settings, rooms),
+  sells: () => !settings || sellsRooms(settings),
   price: (rooms, from, to) => {
+    if (!settings) return '';
     const day = addDays(today(), 1);
     const rates = Array.from({ length: 7 }, (_, i) => quote(settings, addDays(day, i), addDays(day, i + 1), rooms).total);
     if (!Math.max(...rates)) return ''; // no rates saved yet
-    if (from && to) return html`${rupees(quote(settings, from, to, rooms).total)}<small>for ${count(nightsOf(from, to).length, 'night')}</small>`;
-    return html`${Math.min(...rates) < Math.max(...rates) && 'From '}${rupees(Math.min(...rates))}<small>a night</small>`;
+    const each = rooms === 1 && 'a room ';
+    if (from && to) return html`${rupees(quote(settings, from, to, rooms).total)}<small>${each}for ${count(nightsOf(from, to).length, 'night')}</small>`;
+    return html`${Math.min(...rates) < Math.max(...rates) && 'From '}${rupees(Math.min(...rates))}<small>${each}a night</small>`;
   },
   changed: next => { choice = next; if (settings) drawChoice(); },
 });
 
-// What the guest has chosen so far, on the rooms and details screens.
+// What the guest has chosen so far, on the last two screens.
+let sending = false;
 function drawChoice() {
   const { from, to, rooms } = choice, dated = Boolean(from && to), done = dated && rooms.length > 0, pays = takesPayment(settings);
   $('#to-rooms').disabled = !dated;
   $('#to-details').disabled = dated && !rooms.length;
   $('#to-details').textContent = dated ? 'Continue' : 'Pick your dates first';
-  $('#hold').disabled = !done;
-  $('#hold').textContent = pays ? 'Hold these dates' : 'Send booking request';
+  $('#hold').disabled = sending || !done;
+  $('#hold').textContent = pays ? (sending ? 'Holding…' : 'Hold these dates') : sending ? 'Sending…' : 'Send booking request';
   $('#hold-note').textContent = pays ? 'You then have 30 minutes to pay by UPI.' : 'Nothing to pay now. We’ll message you with the price and how to pay the advance.';
-  const bill = done && quote(settings, from, to, rooms), stay = dated && count(nightsOf(from, to).length, 'night');
-  $('#so-far').textContent = done ? `${roomNames(settings, rooms)}, ${bill.total ? rupees(bill.total) : stay}` : dated ? 'Take the whole bungalow, or any of the rooms.' : '';
+  const bill = done && quote(settings, from, to, rooms.length), stay = dated && count(nightsOf(from, to).length, 'night');
+  $('#so-far').textContent = done ? `${roomText(rooms)}, ${bill.total ? rupees(bill.total) : stay}` : dated ? 'Choose the whole bungalow or rooms.' : '';
   $('#bill').innerHTML = html`${done ? html`
-    <p>${roomNames(settings, rooms)}, ${shortDay(from)} to ${shortDay(to)}</p>
+    <p>${roomText(rooms)}, ${shortDay(from)} to ${shortDay(to)}</p>
     <div><dt>${stay}</dt><dd>${bill.total ? rupees(bill.total) : 'Price on request'}</dd></div>
     ${pays && html`<div class="now"><dt>Pay now</dt><dd>${rupees(bill.advance)}</dd></div>`}
     ${pays && bill.balance > 0 && html`<div><dt>Balance</dt><dd>${rupees(bill.balance)}</dd></div>`}
@@ -66,26 +69,29 @@ $('#to-details').onclick = () => goTo(choice.from && choice.to ? $('#details') :
 
 $('#details').addEventListener('submit', async e => {
   e.preventDefault();
-  const err = $('#details-err'), button = $('#hold');
+  const err = $('#details-err');
   const name = $('#name').value.trim(), phone = phoneDigits($('#phone').value);
   const stop = (text, field) => { err.textContent = text; $(field)?.focus(); };
   if (!name) return stop('Add your name.', '#name');
   if (!phone) return stop('Check the WhatsApp number. It needs 10 digits, or + and the country code.', '#phone');
   if (!$('#guests').value) return stop('Choose how many guests are coming.', '#guests');
-  const pays = takesPayment(settings);
   err.textContent = '';
-  button.disabled = true;
-  button.textContent = pays ? 'Holding…' : 'Sending…';
+  sending = true;
+  drawChoice();
   document.activeElement?.blur();
   try {
-    const { total, advance } = quote(settings, choice.from, choice.to, choice.rooms);
-    const note = $('#note').value.trim();
-    const held = await (pays ? db.holdDates : db.askForDates)({ ...choice, name, phone, guests: Number($('#guests').value), total, advance, ...(note && { note }) });
+    const { from, to, rooms: { length: many } } = choice, { total, advance } = quote(settings, from, to, many);
+    const note = $('#note').value.trim(), send = takesPayment(settings) ? db.holdDates : db.askForDates;
+    const wish = { from, to, name, phone, guests: Number($('#guests').value), total, advance, ...(note && { note }) };
+    // Someone else can take one of these rooms a moment before us. By then the choice holds other free ones, so try those too.
+    let held = null;
+    for (let i = 0; i < 3 && !held && choice.rooms.length === many; i++) held = await send({ ...wish, rooms: choice.rooms });
     if (held) { mine = held; remember(mine); follow(); }
     else stop('Someone just took one of those nights. Go back to the calendar, which is up to date, and pick again.');
   } catch {
     stop('That didn’t go through. Check your connection and try again.');
   }
+  sending = false;
   drawChoice();
 });
 
@@ -113,7 +119,7 @@ const restart = () => { forget(); draw(); goTo($('#dates')); };
 const facts = b => html`<dl class="facts">
   <div><dt>Check in</dt><dd>${longDay(b.from)}${settings.in && `, from ${oneLine(settings.in)}`}</dd></div>
   <div><dt>Check out</dt><dd>${longDay(b.to)}${settings.out && `, by ${oneLine(settings.out)}`}</dd></div>
-  <div><dt>Rooms</dt><dd>${roomNames(settings, b.rooms)}</dd></div>
+  <div><dt>Rooms</dt><dd>${isWhole(b.rooms) ? 'Whole bungalow' : roomCount(b.rooms)}</dd></div>
   <div><dt>Guests</dt><dd>${b.guests}</dd></div>
   <div><dt>Name</dt><dd>${b.name}</dd></div>
   ${b.total > 0 && html`<div><dt>Total</dt><dd class="num">${rupees(b.total)}</dd></div>`}
@@ -122,19 +128,21 @@ const facts = b => html`<dl class="facts">
 </dl>`;
 const chat = (text, words = 'Message us on WhatsApp', pale) =>
   settings.whatsapp && html`<a class="btn${pale ? ' pale' : ''}" target="_blank" rel="noopener" href="${whatsapp(settings.whatsapp, text)}">${words}</a>`;
-const about = b => `${roomNames(settings, b.rooms)} at the Berkeley Bungalow, ${shortDay(b.from)} to ${shortDay(b.to)}, for ${count(b.guests, 'guest')}. Name: ${b.name}.`;
+const about = b => `${isWhole(b.rooms) ? 'the whole Berkeley Bungalow' : `${roomText(b.rooms)} at the Berkeley Bungalow`}, ${shortDay(b.from)} to ${shortDay(b.to)}, for ${count(b.guests, 'guest')}. Name: ${b.name}.`;
 
+// Once the 30 minutes are over, the booking can go on with any rooms that are still free. It is lost when there aren't enough.
 function holdState(b) {
   const slots = nightsOf(b.from, b.to).flatMap(d => roomList(b.rooms).map(r => nights?.[d]?.[r]));
-  if (slots.some(s => s?.b !== mine.id)) return { lost: true };
-  const until = Math.min(...slots.map(s => s.t)) + HOLD_MS;
-  return { until, over: until <= db.now() };
+  const until = slots.every(s => s?.b === mine.id) ? Math.min(...slots.map(s => s.t)) + HOLD_MS : 0;
+  const over = until <= db.now(), free = over ? freeRooms(nights, b.from, b.to, db.now(), mine.uid) : [];
+  return { until, over, free, lost: over && free.length < roomCount(b.rooms) };
 }
+const holdAgain = b => db.holdAgain(mine.uid, mine.id, b, holdState(b).free.slice(0, roomCount(b.rooms)));
 
 let drawn = '';
 function drawPay(b) {
-  const { until, over, lost } = holdState(b);
-  const key = JSON.stringify([b, until, over, lost, settings]);
+  const { until, over, free, lost } = holdState(b);
+  const key = JSON.stringify([b, until, over, free.length, settings]);
   if (key === drawn) return; // nothing new, so leave what the guest is typing alone
   const typed = $('#ref')?.value || '';
   drawn = key;
@@ -143,19 +151,19 @@ function drawPay(b) {
   code.addData(upi);
   code.make();
   $('#mine').innerHTML = html`
-    <div class="title"><h1>${lost ? 'These dates have gone' : `Pay ${rupees(b.advance)}`}</h1>
-      <p>${lost ? 'Your 30 minutes ran out and someone else booked them. Please don’t pay for these dates.'
-      : over ? 'Your 30 minutes are up, but nobody else has taken these dates. Hold them again before you pay.'
-      : html`${roomNames(settings, b.rooms)}, ${shortDay(b.from)} to ${shortDay(b.to)}. Held for you until <b>${clock(until)}</b>.`}</p></div>
+    <div class="title"><h1>${lost ? (free.length ? 'Not enough rooms left' : 'These dates have gone') : `Pay ${rupees(b.advance)}`}</h1>
+      <p>${lost ? `Your 30 minutes ran out and someone else booked ${free.length ? `on these dates. ${count(free.length, 'room')} can still be booked.` : 'them.'} Please don’t pay for this booking.`
+      : over ? 'Your 30 minutes are up, but these dates are still free. Hold them again before you pay.'
+      : html`${roomText(b.rooms)}, ${shortDay(b.from)} to ${shortDay(b.to)}. Held for you until <b>${clock(until)}</b>.`}</p></div>
     <div class="tool">
-      ${!lost && !over && html`
+      ${!over && html`
         <div class="copyrow num"><span>UPI ID<b>${settings.upi}</b>${settings.payee && html`<small>${settings.payee}</small>`}</span><button class="btn pale" type="button" data-copy="${settings.upi}">Copy</button></div>
         <div class="copyrow num"><span>Amount<b>${rupees(b.advance)}</b></span><button class="btn pale" type="button" data-copy="${b.advance}">Copy</button></div>
         <details class="qr"${raw(matchMedia('(orientation: landscape)').matches ? ' open' : '')}><summary>Pay by scanning a code</summary>${raw(code.createSvgTag({ scalable: true, margin: 2 }))}</details>
         ${settings.terms && html`<p class="terms"><b>If you cancel</b>${settings.terms}</p>`}`}
-      ${(lost || over) && html`<div class="actions">
-        ${over && html`<button class="btn" type="button" data-do="again">Hold for 30 more minutes</button>`}
-        <button class="btn${over ? ' pale' : ''}" type="button" data-do="other">Pick other dates</button></div>`}
+      ${over && html`<div class="actions">
+        ${!lost && html`<button class="btn" type="button" data-do="again">Hold for 30 more minutes</button>`}
+        <button class="btn${lost ? '' : ' pale'}" type="button" data-do="other">${lost && free.length ? 'Choose again' : 'Pick other dates'}</button></div>`}
     </div>
     <form class="next" id="paid" novalidate>
       <label class="field"><span>${lost ? 'Already paid? Enter the UPI reference number' : 'After paying, enter the UPI reference number'}</span>
@@ -211,7 +219,7 @@ $('#mine').addEventListener('click', async e => {
   if (!['again', 'drop'].includes(b.dataset.do)) return;
   b.disabled = true;
   try {
-    if (b.dataset.do === 'again') await db.holdAgain(mine.uid, mine.id, booking);
+    if (b.dataset.do === 'again') await holdAgain(booking);
     else { await db.letGo(mine.uid, mine.id, booking, nights); restart(); }
   } catch {
     $('#paid-err').textContent = 'That didn’t go through. Check your connection and try again.';
@@ -225,7 +233,11 @@ $('#mine').addEventListener('submit', async e => {
   err.textContent = '';
   button.disabled = true;
   document.activeElement?.blur();
-  try { await db.markPaid(mine.uid, mine.id, booking, ref); goTo($('#mine')); }
+  try {
+    const { over, lost } = holdState(booking);
+    await db.markPaid(mine.uid, mine.id, (over && !lost && await holdAgain(booking)) || booking, ref);
+    goTo($('#mine'));
+  }
   catch { err.textContent = 'That didn’t go through. Check your connection and try again.'; button.disabled = false; }
 });
 

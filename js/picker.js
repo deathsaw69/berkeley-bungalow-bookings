@@ -1,27 +1,30 @@
 // Choosing dates and rooms. The guest page and the owner's page both use this.
-import { ROOMS, PER_ROOM, HOLD_MS, $, html, raw, addDays, monthName, fullDay, shortDay, nightsOf, freeRooms, isTaken, count, roomName } from './core.js';
+import { ROOMS, PER_ROOM, HOLD_MS, $, html, raw, addDays, monthName, fullDay, shortDay, nightsOf, freeRooms, isTaken, count } from './core.js';
 
 const startOf = day => day.slice(0, 8) + '01';
 const nextMonth = day => startOf(addDays(startOf(day), 32));
 const lastMonth = day => startOf(addDays(startOf(day), -1));
 
 /**
- * dates, said, rooms   elements to fill: the calendar, one line about it, and the list of rooms
+ * dates, said, rooms   elements to fill: the calendar, one line about it, and the choice between the whole bungalow and some rooms
  * min                  first day that can be picked
  * open                 the day whose month shows first
- * price                (rooms, from, to) => what to show beside a room, or '' for nothing
- * sells                rooms => can these rooms be booked on their own?
- * changed              called with { from, to, rooms } after every choice
+ * price                (how many rooms, from, to) => what they cost, or '' for nothing
+ * sells                () => can rooms be booked without taking the whole bungalow?
+ * changed              called with { from, to, rooms } after every choice. The rooms are ones that are free for the whole stay
  */
 export function picker({ dates: cal, said, rooms: rows, min, open = min, months = 12, price = () => '', sells = () => true, changed = () => {} }) {
-  let nights = {}, settings = {}, now = Date.now(), me = null;
-  let from = null, to = null, rooms = [];
+  let nights = {}, now = Date.now(), me = null;
+  let from = null, to = null, whole = false, many = 0; // the whole bungalow, or how many rooms
   let view = startOf(open), focus = open;
   const last = addDays(startOf(open), months * 31);
 
   /* ---------- calendar ---------- */
 
-  const left = day => ROOMS.filter(r => !isTaken(nights[day]?.[r], now, me)).length;
+  const left = day => {
+    const n = ROOMS.filter(r => !isTaken(nights[day]?.[r], now, me)).length;
+    return n === ROOMS.length || sells() ? n : 0;
+  };
   // The last day a stay can end: the first full night after check-in (you leave that morning).
   const limit = () => {
     let day = from;
@@ -99,34 +102,40 @@ export function picker({ dates: cal, said, rooms: rows, min, open = min, months 
     drawCalendar(true);
   });
 
-  /* ---------- rooms ---------- */
+  /* ---------- the whole bungalow, or a number of rooms ---------- */
 
   const freeNow = () => (from && to ? freeRooms(nights, from, to, now, me) : ROOMS);
-  const keepFree = () => { rooms = rooms.filter(r => freeNow().includes(r)); };
+  const wanted = () => (whole ? ROOMS.length : many);
+  const keepFree = () => { if (wanted() > freeNow().length || (many && !sells())) { whole = false; many = 0; } };
 
   function drawRooms() {
-    const spare = freeNow(), all = spare.length === ROOMS.length;
-    const row = (key, name, note, on, ok, set) => html`
+    const free = freeNow().length, active = document.activeElement;
+    const row = (key, name, note, on, ok, n) => html`
       <label class="room num${ok ? '' : ' no'}">
-        <input type="checkbox" value="${key}"${raw(on ? ' checked' : '')}${raw(ok ? '' : ' disabled')}>
-        <span><b>${name}</b><small>${note}</small></span><b class="cost">${ok ? price(set, from, to) : 'Booked'}</b></label>`;
-    const active = document.activeElement?.closest?.('.room input')?.value;
+        <input type="radio" name="take" value="${key}"${raw(on ? ' checked' : '')}${raw(ok ? '' : ' disabled')}>
+        <span><b>${name}</b><small>${note}</small></span><b class="cost">${ok ? price(n, from, to) : 'Not free'}</b></label>`;
+    const number = n => html`<label><input type="radio" name="many" value="${n}"${raw(n === many ? ' checked' : '')}${raw(n > free ? ' disabled' : '')}><b>${n}</b></label>`;
     rows.innerHTML = html`
-      ${sells(ROOMS) && row('all', 'Whole bungalow', `Up to ${ROOMS.length * PER_ROOM} guests`, rooms.length === ROOMS.length, all, ROOMS)}
-      ${ROOMS.filter(r => sells([r])).map(r => row(r, roomName(settings, r), `Up to ${PER_ROOM} guests`, rooms.includes(r), spare.includes(r), [r]))}
-      ${from && to && !spare.length && html`<p class="notice">No room is free for every one of these nights. Try fewer nights, or different dates.</p>`}`;
-    if (active) $(`.room input[value="${active}"]`, rows)?.focus({ preventScroll: true });
+      ${row('all', 'Whole bungalow', `Up to ${ROOMS.length * PER_ROOM} guests`, whole, free === ROOMS.length, ROOMS.length)}
+      ${sells() && html`<div class="some">
+        ${row('some', 'Rooms', `Up to ${PER_ROOM} guests in each`, many > 0, free > 0, 1)}
+        <div class="many num" role="radiogroup" aria-label="Number of rooms"><span>Number of rooms</span>${ROOMS.map((_, i) => number(i + 1))}</div>
+        <p class="small">${many === ROOMS.length ? `${many} rooms is the whole bungalow.`
+          : free && free < ROOMS.length ? `Only ${count(free, 'room')} ${free === 1 ? 'is' : 'are'} free for this stay.` : ''}</p>
+      </div>`}
+      ${!free && html`<p class="notice">No room is free for every one of these nights. Try fewer nights, or different dates.</p>`}`;
+    if (active?.name && !active.isConnected) $(`[name="${active.name}"][value="${active.value}"]`, rows)?.focus({ preventScroll: true });
   }
 
   rows.addEventListener('change', e => {
-    const key = e.target.value;
-    if (key === 'all') rooms = rooms.length === ROOMS.length ? [] : [...ROOMS];
-    else rooms = ROOMS.filter(r => (r === key ? !rooms.includes(r) : rooms.includes(r)));
+    whole = e.target.value === 'all';
+    many = whole ? 0 : Number(e.target.value) || many || 1;
     drawRooms();
     tell();
   });
 
-  const tell = () => changed({ from, to, rooms: [...rooms] });
+  const value = () => ({ from, to, rooms: freeNow().slice(0, wanted()) });
+  const tell = () => changed(value());
 
   // A hold that lapses while the page is open frees its nights without any news from the database.
   setInterval(() => {
@@ -138,13 +147,13 @@ export function picker({ dates: cal, said, rooms: rows, min, open = min, months 
 
   return {
     update(news) {
-      ({ nights = nights, settings = settings, now = now, me = me } = news);
+      ({ nights = nights, now = now, me = me } = news);
       if (from && to && nightsOf(from, to).some(d => !left(d))) { to = null; if (!left(from)) from = null; }
       keepFree();
       drawCalendar(cal.contains(document.activeElement) && Boolean(document.activeElement.dataset.d));
       drawRooms();
       tell();
     },
-    value: () => ({ from, to, rooms: [...rooms] }),
+    value,
   };
 }

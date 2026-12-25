@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { picker } from './picker.js';
 import {
   $, html, raw, ROOMS, PER_ROOM, MAP, today, addDays, nightsOf, quote, isOpen, takesPayment, isTaken, lapsed, rupees, count, shortDay, longDay, clock, stamp, HOLD_MS,
-  roomList, roomName, roomNames, phoneDigits, showPhone, whatsapp,
+  roomList, roomCount, roomText, phoneDigits, showPhone, whatsapp,
 } from './core.js';
 
 const app = $('#app');
@@ -29,27 +29,34 @@ const confirmation = b => `Hi ${b.name}, your stay at the Berkeley Bungalow is b
 
 Check in: ${longDay(b.from)}${settings.in ? `, from ${settings.in}` : ''}
 Check out: ${longDay(b.to)}${settings.out ? `, by ${settings.out}` : ''}
-Rooms: ${roomNames(settings, b.rooms)}, ${count(b.guests || 1, 'guest')}${b.advance ? `\nAdvance received: ${rupees(b.advance)}` : ''}${b.total > (b.advance || 0) && !b.settled ? `\nBalance: ${rupees(b.total - (b.advance || 0))}` : ''}
+Booked: ${roomText(b.rooms)}, ${count(b.guests || 1, 'guest')}${b.advance ? `\nAdvance received: ${rupees(b.advance)}` : ''}${b.total > (b.advance || 0) && !b.settled ? `\nBalance: ${rupees(b.total - (b.advance || 0))}` : ''}
 
 Map: ${MAP}`;
 const calendarLink = b => {
-  const text = `${b.name}, ${roomNames(settings, b.rooms)}`;
+  const text = `${b.name}, ${roomText(b.rooms)}`;
   const details = [showPhone(b.phone), b.guests && count(b.guests, 'guest'), b.total && `Total ${rupees(b.total)}, advance ${rupees(b.advance)}`, b.note].filter(Boolean).join('\n');
   const q = new URLSearchParams({ action: 'TEMPLATE', text, details, location: MAP, dates: [b.from, b.to].map(d => d.replaceAll('-', '')).join('/') });
   return 'https://calendar.google.com/calendar/render?' + q;
 };
-// Nights this booking wants that belong to somebody else.
-const conflicts = b => nightsOf(b.from, b.to).flatMap(d => roomList(b.rooms).map(r => nights[d]?.[r]))
-  .filter(slot => slot && slot.b !== b.id && isTaken(slot, db.now()));
-const holder = slot => bookings.find(b => b.id === slot.b)?.name || 'another booking';
+// Guests book a number of rooms, so a booking can have any rooms that nobody else has on its nights. The ones it already has come first.
+const others = (b, day, r) => { const slot = nights[day]?.[r]; return slot && slot.b !== b.id && isTaken(slot, db.now()) ? slot : null; };
+const roomsFor = b => {
+  const had = roomList(b.rooms);
+  return [...had, ...ROOMS.filter(r => !had.includes(r))].filter(r => !nightsOf(b.from, b.to).some(day => others(b, day, r)));
+};
+const holders = b => {
+  const slots = nightsOf(b.from, b.to).flatMap(day => ROOMS.map(r => others(b, day, r))).filter(Boolean);
+  const names = slots.map(slot => bookings.find(x => x.id === slot.b)).map(x => (!x ? 'another guest' : x.src === BLOCKED ? 'dates you blocked' : x.name));
+  return [...new Set(names)].join(', ');
+};
 
 /* ---------- one booking ---------- */
 
 function entry(b) {
   const nightsText = count(nightsOf(b.from, b.to).length, 'night');
   const block = b.src === BLOCKED;
-  const clash = ['asked', 'paid', 'hold'].includes(b.s) ? conflicts(b)[0] : null;
-  const price = b.s === 'paid' ? quote(settings, b.from, b.to, roomList(b.rooms)).total : 0;
+  const free = roomsFor(b).length, clash = ['asked', 'paid', 'hold'].includes(b.s) && free < roomCount(b.rooms);
+  const price = b.s === 'paid' ? quote(settings, b.from, b.to, roomCount(b.rooms)).total : 0;
   const due = (b.total || 0) - (b.advance || 0);
   const chat = (words, text, main) => b.phone && html`<a class="btn${main ? '' : ' pale'}" target="_blank" rel="noopener" href="${whatsapp(b.phone, text)}">${words}</a>`;
   const hello = `Hi ${b.name}, this is the Berkeley Bungalow, about your booking for ${shortDay(b.from)} to ${shortDay(b.to)}.`;
@@ -71,14 +78,14 @@ function entry(b) {
     <div class="when num">${span(b.from, b.to)}<small>${soon(b) && b.s === 'confirmed' ? html`<b>${soon(b)}</b>, ` : ''}${nightsText}</small></div>
     <div>
       <h3>${block ? 'Blocked' : b.name}</h3>
-      <p>${roomNames(settings, b.rooms)}${!block && b.guests ? `, ${count(b.guests, 'guest')}` : ''}</p>
+      <p>${roomText(b.rooms)}${!block && b.guests ? `, ${count(b.guests, 'guest')}` : ''}</p>
       ${!block && html`<p>${b.phone && html`<a href="tel:+${b.phone}">${showPhone(b.phone)}</a>. `}${b.src && html`<span class="quiet">Booked through: ${b.src}</span>`}</p>`}
       ${b.note && html`<p>“${b.note}”</p>`}
       ${!block && b.total > 0 && html`<div class="money num"><span>Total <b>${rupees(b.total)}</b></span><span>${b.s === 'confirmed' || b.s === 'cancelled' ? 'Advance' : 'Advance due'} <b>${rupees(b.advance)}</b></span>${due > 0 && html`<span>${b.settled ? 'Balance paid' : 'Balance'} <b>${rupees(due)}</b></span>`}</div>`}
       ${b.ref && html`<p>UPI reference <b class="num">${b.ref}</b>${b.paidAt && `, sent ${stamp(b.paidAt)}`}</p>`}
       ${b.s === 'asked' && html`<p class="quiet">Sent ${stamp(b.t)}</p>`}
       ${b.s === 'hold' && html`<p class="quiet">${held ? `Paying now, held until ${clock(held)}` : 'The 30 minutes ran out'}</p>`}
-      ${clash && html`<p class="warn">These dates now belong to ${holder(clash)}. Offer other dates${b.s === 'paid' ? ' or return the advance' : ''}.</p>`}
+      ${clash && html`<p class="warn">${free ? `Only ${count(free, 'room')} ${free === 1 ? 'is' : 'are'}` : 'No room is'} free on these dates now. Already booked: ${holders(b)}. Offer other dates${b.s === 'paid' ? ' or return the advance' : ''}.</p>`}
       ${price > 0 && price !== b.total && html`<p class="warn">Your rates come to ${rupees(price)} for this stay, but this booking says ${rupees(b.total)}. Check before you confirm.</p>`}
       <div class="actions">${act}</div>
     </div>
@@ -129,7 +136,7 @@ app.addEventListener('click', async e => {
   }
   if (what === 'keep') return draw(true);
   if (what === 'agree') { // a request has no price of its own, so take down what was agreed
-    const { total, advance } = b.total ? b : quote(settings, b.from, b.to, roomList(b.rooms));
+    const { total, advance } = b.total ? b : quote(settings, b.from, b.to, roomCount(b.rooms));
     $('.actions', box).innerHTML = html`<div class="fields" style="flex:1 1 100%">
       <div class="pair">
         <label class="field"><span>Total (₹)</span><input class="total" inputmode="numeric" maxlength="9" autocomplete="off" value="${total || ''}"></label>
@@ -147,8 +154,9 @@ app.addEventListener('click', async e => {
   button.disabled = true;
   try {
     if (what === 'confirm') {
-      if (conflicts(b).length) return draw(true);
-      await db.confirmBooking(sums);
+      const rooms = roomsFor(b).slice(0, roomCount(b.rooms));
+      if (rooms.length < roomCount(b.rooms)) return draw(true);
+      await db.confirmBooking({ ...sums, rooms });
       news = { text: `${b.name}’s booking is confirmed.`, ...(b.phone && { link: whatsapp(b.phone, confirmation(sums)), words: 'Send the confirmation on WhatsApp' }) };
       draw(true);
       scrollTo(0, 0);
@@ -172,7 +180,7 @@ function add() {
     <h2>Dates</h2>
     <div class="cal" id="a-dates"></div>
     <p class="said" id="a-said" role="status" style="margin-top:12px"></p>
-    <h2>Rooms</h2>
+    <h2>What’s booked</h2>
     <div class="rooms" id="a-rooms"></div>
     <form class="form" id="add" novalidate>
       <label class="tick"><input type="checkbox" id="a-block"><span>Just block these dates, there’s no guest</span></label>
@@ -193,12 +201,15 @@ function add() {
       <div><button class="btn" type="submit">Save booking</button></div>
     </form>`;
   let touched = false;
-  const total = ({ from, to, rooms }) => (from && to && rooms.length ? quote(settings, from, to, rooms).total : 0);
+  const total = ({ from, to, rooms }) => (from && to ? quote(settings, from, to, rooms.length).total : 0);
   adding = picker({
     dates: $('#a-dates'), said: $('#a-said'), rooms: $('#a-rooms'),
     min: addDays(today(), -BACK),
     open: today(),
-    price: (rooms, from, to) => (total({ from, to, rooms }) ? rupees(total({ from, to, rooms })) : ''),
+    price: (rooms, from, to) => {
+      const sum = from && to && quote(settings, from, to, rooms).total;
+      return sum ? html`${rupees(sum)}${rooms === 1 && html`<small>a room</small>`}` : '';
+    },
     changed: choice => { if (!touched && $('#a-total')) $('#a-total').value = total(choice) || ''; },
   });
   adding.update({ nights, settings, now: db.now() });
@@ -209,7 +220,7 @@ function add() {
     const err = $('#a-err'), stop = (text, field) => { err.textContent = text; if (field) $(field).focus(); };
     const { from, to, rooms } = adding.value(), block = $('#a-block').checked, note = $('#a-note').value.trim();
     if (!from || !to) return stop('Pick the check-in and check-out days on the calendar.');
-    if (!rooms.length) return stop('Choose the whole bungalow, or at least one room.');
+    if (!rooms.length) return stop('Choose the whole bungalow, or how many rooms.');
     const number = id => Number($(id).value.replace(/[^\d]/g, '')) || 0;
     let b = { from, to, rooms, name: BLOCKED, src: BLOCKED };
     if (!block) {
@@ -245,9 +256,9 @@ function rates() {
       <div class="rate">
         <span></span><span>Any night</span><span>Fri and Sat, if different</span>
         <b>Whole bungalow</b>${money('r-house', r.house?.day, 'Whole bungalow, any night')}${money('e-house', r.house?.end, 'Whole bungalow, Friday and Saturday')}
-        ${ROOMS.map(k => html`<input id="n-${k}" maxlength="24" autocomplete="off" aria-label="Name of room ${k.slice(1)}" value="${roomName(s, k)}">${money('r-' + k, r[k]?.day, roomName(s, k) + ', any night')}${money('e-' + k, r[k]?.end, roomName(s, k) + ', Friday and Saturday')}`)}
+        <b>One room</b>${money('r-room', r.room?.day, 'One room, any night')}${money('e-room', r.room?.end, 'One room, Friday and Saturday')}
       </div>
-      <p class="small quiet" style="margin-top:-8px">You can rename the rooms. Leave a rate empty and guests can’t book that on its own.</p>
+      <p class="small quiet" style="margin-top:-8px">Every room costs the same, and all four cost the whole bungalow’s rate. Leave “One room” empty if guests can only take the whole bungalow.</p>
       <h2 style="margin:18px 0 -6px">Advance</h2>
       <label class="field"><span>Advance to take, as a % of the total</span><input id="s-advance" inputmode="numeric" maxlength="3" autocomplete="off" value="${s.advance ?? 50}"></label>
       <label class="field"><span>UPI ID</span><input id="s-upi" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="60" value="${s.upi || ''}"><small>Guests copy this to pay you, so check every letter.</small></label>
@@ -268,12 +279,11 @@ function rates() {
     e.preventDefault();
     const stop = (text, field) => { $('#s-err').textContent = text; if (field) $(field).focus(); };
     const text = id => $(id).value.trim(), number = id => Number(text(id).replace(/[^\d]/g, '')) || 0;
-    const next = { open: $('#s-open').checked, advance: number('#s-advance'), rates: {}, names: {} };
-    for (const k of ['house', ...ROOMS]) {
+    const next = { open: $('#s-open').checked, advance: number('#s-advance'), rates: {} };
+    for (const k of ['house', 'room']) {
       const day = number('#r-' + k), end = number('#e-' + k);
       if (end && !day) return stop('Fill in “Any night” as well as the Friday and Saturday rate.', '#r-' + k);
       if (day) next.rates[k] = end ? { day, end } : { day };
-      if (k !== 'house') next.names[k] = text('#n-' + k) || 'Room ' + k.slice(1);
     }
     if (next.advance < 1 || next.advance > 100) return stop('The advance has to be between 1 and 100%.', '#s-advance');
     if (text('#s-upi') && !/^[\w.-]{2,}@[a-z][a-z0-9]+$/i.test(text('#s-upi'))) return stop('Check the UPI ID. It looks like name@bank.', '#s-upi');

@@ -1,6 +1,6 @@
 # Berkeley Bungalow
 
-The website for the Berkeley Bungalow in Pollibetta, Coorg. Guests see which nights and rooms are free, hold them for 30 minutes, pay the advance by UPI and send the reference number. The owner checks the payment and confirms.
+The website for the Berkeley Bungalow in Pollibetta, Coorg. Guests pick their nights, then the whole bungalow or a number of rooms. They hold them for 30 minutes, pay the advance by UPI and send the reference number. The owner checks the payment and confirms.
 
 Until the owner has saved rates and a UPI ID, guests send a request instead. It holds no nights. The owner messages them with the price and confirms it in the booking log.
 
@@ -15,7 +15,7 @@ It is live at **berkeley-bungalow-bookings.web.app**. There is no build step: ev
 
 ## Everyday changes
 
-Rates, UPI ID, WhatsApp number, check-in times and cancellation terms are all set at `/admin`, under **Rates and details**. No code is involved.
+Rates, UPI ID, WhatsApp number, check-in times and cancellation terms are all set at `/admin`, under **Rates and details**. No code is involved. There is one rate for the whole bungalow and one for a room. All four rooms cost the whole bungalow's rate.
 
 The gallery shows one group of photos to a screen. To add photos, put them in `photos/` (1600 px wide or more looks best), with a copy 1200 px wide in `photos/small/` for phones, and list them in `photos.js`.
 
@@ -38,6 +38,7 @@ Firebase's free plan sends up to 360 MB a day, which is about 250 full visits fr
 
 - `settings`: rates and contact details. Anyone can read them, only the owner can change them.
 - `nights/<date>/<room>`: whether a room is held, paid or booked that night. Anyone can read this. It holds no names.
+  `r1` to `r4` only count the rooms. Guests choose how many, the site gives them any that are free for the whole stay, and you decide who sleeps where.
 - `bookings/<guest>/<id>`: names, numbers and payment references. Only the owner, and the guest who made the booking, can read one.
 
 A hold is written together with its nights in one step, and the rules refuse the lot if any of those nights is taken. Two guests can't hold the same room for the same night.

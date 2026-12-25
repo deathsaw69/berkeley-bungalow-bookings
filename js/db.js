@@ -21,6 +21,7 @@ export const now = () => Date.now() + offset;
 const update = (at, changes) => (online ? write(at, changes) : Promise.reject(new Error('offline')));
 
 const refused = e => /permission.denied/i.test(e?.code + ' ' + e?.message);
+const asMap = rooms => Object.fromEntries(roomList(rooms).map(r => [r, true]));
 const each = (from, to, rooms, make) =>
   Object.fromEntries(nightsOf(from, to).flatMap(d => roomList(rooms).map(r => [`nights/${d}/${r}`, make(d, r)])));
 
@@ -39,7 +40,7 @@ async function begin(b, s) {
   await auth.authStateReady();
   const { uid } = auth.currentUser || (await signInAnonymously(auth)).user;
   const id = push(child(ref(db), 'bookings')).key;
-  return { uid, id, entry: { [`bookings/${uid}/${id}`]: { ...b, rooms: Object.fromEntries(b.rooms.map(r => [r, true])), s, t: serverTimestamp(), src: 'Website' } } };
+  return { uid, id, entry: { [`bookings/${uid}/${id}`]: { ...b, rooms: asMap(b.rooms), s, t: serverTimestamp(), src: 'Website' } } };
 }
 
 // Sends the owner a request. The nights stay open to others until the owner confirms it.
@@ -61,14 +62,15 @@ export async function holdDates(b) {
   return { uid, id };
 }
 
-export async function holdAgain(uid, id, b) {
+// The rooms can be different ones from last time, because guests book a number of rooms and not a particular room.
+export async function holdAgain(uid, id, b, rooms) {
   try {
-    await update(ref(db), each(b.from, b.to, b.rooms, () => ({ s: 'hold', t: serverTimestamp(), u: uid, b: id })));
-    return true;
+    await update(ref(db), { [`bookings/${uid}/${id}/rooms`]: asMap(rooms), ...each(b.from, b.to, rooms, () => ({ s: 'hold', t: serverTimestamp(), u: uid, b: id })) });
   } catch (e) {
-    if (refused(e)) return false;
+    if (refused(e)) return null;
     throw e;
   }
+  return { ...b, rooms };
 }
 
 export async function markPaid(uid, id, b, upiRef) {
@@ -109,6 +111,7 @@ export const watchBookings = (got, failed) => onValue(ref(db, 'bookings'), s => 
 
 export const confirmBooking = b => update(ref(db), {
   [`bookings/${b.uid}/${b.id}/s`]: 'confirmed',
+  [`bookings/${b.uid}/${b.id}/rooms`]: asMap(b.rooms),
   [`bookings/${b.uid}/${b.id}/total`]: b.total || 0,
   [`bookings/${b.uid}/${b.id}/advance`]: b.advance || 0,
   [`bookings/${b.uid}/${b.id}/clash`]: null,
@@ -123,7 +126,7 @@ export async function addBooking(b) {
   const { uid } = auth.currentUser;
   const id = push(child(ref(db), 'bookings')).key;
   await update(ref(db), {
-    [`bookings/${uid}/${id}`]: { ...b, rooms: Object.fromEntries(b.rooms.map(r => [r, true])), s: 'confirmed', t: serverTimestamp() },
+    [`bookings/${uid}/${id}`]: { ...b, rooms: asMap(b.rooms), s: 'confirmed', t: serverTimestamp() },
     ...each(b.from, b.to, b.rooms, () => ({ s: 'booked', t: serverTimestamp(), u: uid, b: id })),
   });
 }

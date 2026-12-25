@@ -1,6 +1,6 @@
 // Dates, prices and small helpers shared by every page. Nothing in here touches the network.
 
-export const ROOMS = ['r1', 'r2', 'r3', 'r4'];
+export const ROOMS = ['r1', 'r2', 'r3', 'r4']; // the four rooms to fill each night. Guests choose how many, never which
 export const PER_ROOM = 2;
 export const HOLD_MS = 30 * 60 * 1000; // the same 1800000 is written in database.rules.json
 export const MAP = 'https://maps.app.goo.gl/6QfVWFZUTYqaXVKX8';
@@ -50,17 +50,14 @@ const rate = (settings, key, day) => {
   const r = settings.rates?.[key];
   return (r && ((isWeekend(day) && r.end) || r.day)) || 0;
 };
-const isPriced = settings => ['house', ...ROOMS].some(k => settings.rates?.[k]?.day);
-// Once there are rates, only what has a rate can be booked.
-export const canSell = (settings, rooms) =>
-  rooms.length > 0 &&
-  (!isPriced(settings) || (rooms.length === ROOMS.length && Boolean(settings.rates.house?.day)) ||
-    rooms.every(r => settings.rates[r]?.day));
+const isPriced = settings => Boolean(settings.rates?.house?.day || settings.rates?.room?.day);
+// Once there are rates, guests can take single rooms only if one room has a rate. The whole bungalow is always on offer.
+export const sellsRooms = settings => !isPriced(settings) || Boolean(settings.rates.room?.day);
+// All four rooms are the whole bungalow, so they cost its rate when it has one.
 export const quote = (settings, from, to, rooms) => {
-  const all = rooms.length === ROOMS.length;
   let total = 0;
   for (const day of nightsOf(from, to)) {
-    total += (all && rate(settings, 'house', day)) || rooms.reduce((sum, r) => sum + rate(settings, r, day), 0);
+    total += (rooms === ROOMS.length && rate(settings, 'house', day)) || rooms * rate(settings, 'room', day);
   }
   const advance = Math.ceil((total * (settings.advance ?? 50)) / 100);
   return { total, advance, balance: total - advance };
@@ -74,12 +71,9 @@ export const rupees = n => '₹' + Math.round(n || 0).toLocaleString('en-IN');
 /* ---------- words ---------- */
 
 export const roomList = rooms => (Array.isArray(rooms) ? rooms : ROOMS.filter(r => rooms?.[r]));
-export const roomName = (settings, r) => settings?.names?.[r] || 'Room ' + r.slice(1);
-export const roomNames = (settings, rooms) => {
-  const list = roomList(rooms);
-  if (list.length === ROOMS.length) return 'Whole bungalow';
-  return list.map(r => roomName(settings, r)).join(', ').replace(/, ([^,]*)$/, ' and $1');
-};
+export const roomCount = rooms => roomList(rooms).length;
+export const isWhole = rooms => roomCount(rooms) === ROOMS.length;
+export const roomText = rooms => (isWhole(rooms) ? 'Whole bungalow' : count(roomCount(rooms), 'room'));
 export const phoneDigits = text => {
   const digits = String(text || '').replace(/\D/g, '').replace(/^00/, '');
   if (/^[6-9]\d{9}$/.test(digits)) return '91' + digits;

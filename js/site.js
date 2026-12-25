@@ -1,5 +1,5 @@
 // The home and gallery pages: one section to a screen, words with their pictures, prices and the WhatsApp link.
-import { $, ROOMS, html, raw, rupees, whatsapp } from './core.js';
+import { $, html, raw, rupees, whatsapp } from './core.js';
 import { fetchSettings } from './settings.js';
 import './screens.js';
 import './halves.js';
@@ -24,11 +24,11 @@ if (gallery) {
 
 const settings = await fetchSettings();
 if (settings) {
-  const low = keys => {
-    const all = keys.flatMap(k => [settings.rates?.[k]?.day, settings.rates?.[k]?.end]).filter(Boolean);
+  const low = key => {
+    const all = [settings.rates?.[key]?.day, settings.rates?.[key]?.end].filter(Boolean);
     return all.length ? rupees(Math.min(...all)) : '';
   };
-  const house = low(['house']), room = low(ROOMS);
+  const house = low('house'), room = low('room');
   if ($('#price')) {
     $('#price').textContent = house && room ? `Rooms from ${room} a night, the house from ${house}.`
       : house ? `From ${house} a night.` : room ? `Rooms from ${room} a night.` : '';

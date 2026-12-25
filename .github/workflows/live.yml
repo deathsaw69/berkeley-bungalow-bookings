@@ -1,5 +1,5 @@
 # Puts the site and the database rules live whenever main changes.
-# It needs one repository secret, FIREBASE_SERVICE_ACCOUNT: the whole key file from
+# It needs one repository secret, BERKELEY_PRIVATE_KEY: the whole key file from
 # Firebase, under Project settings, Service accounts, Generate new private key.
 name: Put the site live
 on:
@@ -13,10 +13,10 @@ jobs:
     steps:
       - name: Look for the key
         id: key
-        env: {KEY: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'}
+        env: {KEY: '${{ secrets.BERKELEY_PRIVATE_KEY }}'}
         run: |
           if [ -z "$KEY" ]; then
-            echo "::notice::There is no FIREBASE_SERVICE_ACCOUNT secret yet, so nothing went live."
+            echo "::notice::There is no BERKELEY_PRIVATE_KEY secret yet, so nothing went live."
             exit 0
           fi
           umask 077

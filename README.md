@@ -25,7 +25,7 @@ The home page is in `index.html`. Each section is half picture and half words, a
 2. Create a **Realtime Database** in Singapore, in locked mode. The rules in `database.rules.json` go live with the site.
 3. In **Authentication**, turn on **Email/Password** and **Anonymous**, then add a user for the owner.
 4. In **Project settings**, add a web app, and put its `apiKey` and `databaseURL` in `config.js`. They are not secret; the rules protect the data.
-5. In **Project settings → Service accounts**, generate a private key and save the whole file as a repository secret called `FIREBASE_SERVICE_ACCOUNT`. This one is secret: it never goes in the code or in a message.
+5. In **Project settings → Service accounts**, generate a private key and save the whole file as a repository secret called `BERKELEY_PRIVATE_KEY`. This one is secret: it never goes in the code or in a message.
 6. Sign in at `/admin` and fill in the rates. The email account from step 3 is made the owner when the site is first published, and the rules keep everyone else out.
 
 There is nothing to do in **Hosting** and no command-line tool to install. The link's name is `hosting.site` in `firebase.json`, and the first publish claims it. A name can't be moved to another project later.

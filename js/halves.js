@@ -14,7 +14,7 @@ for (const half of document.querySelectorAll('.half')) {
     words.forEach((a, n) => n === i ? a?.setAttribute('aria-current', 'true') : a?.removeAttribute('aria-current'));
   };
   const show = (i, how = still.matches ? 'instant' : 'smooth') => {
-    aim = i;
+    aim = Math.abs(reel.scrollLeft - i * reel.clientWidth) > 2 ? i : null; // nothing to wait for if it is already there
     mark(i);
     pics[i].firstElementChild.loading = 'eager';
     reel.scrollTo({ left: i * reel.clientWidth, behavior: how });

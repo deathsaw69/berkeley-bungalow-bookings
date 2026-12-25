@@ -39,6 +39,11 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
         run: node .github/owner.mjs
+      - name: Guests
+        if: steps.key.outputs.project
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
+        run: node .github/guests.mjs
       - name: Database rules
         if: steps.key.outputs.project
         env:

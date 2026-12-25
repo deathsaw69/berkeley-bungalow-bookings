@@ -26,6 +26,7 @@ const dayFormat = opts => {
 };
 export const shortDay = dayFormat({ weekday: 'short', day: 'numeric', month: 'short' });
 export const longDay = dayFormat({ weekday: 'long', day: 'numeric', month: 'long' });
+export const plainDay = dayFormat({ day: 'numeric', month: 'long' });
 export const fullDay = dayFormat({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 export const monthName = dayFormat({ month: 'long', year: 'numeric' });
 export const clock = ms =>
@@ -73,7 +74,8 @@ export const rupees = n => '₹' + Math.round(n || 0).toLocaleString('en-IN');
 export const roomList = rooms => (Array.isArray(rooms) ? rooms : ROOMS.filter(r => rooms?.[r]));
 export const roomCount = rooms => roomList(rooms).length;
 export const isWhole = rooms => roomCount(rooms) === ROOMS.length;
-export const roomText = rooms => (isWhole(rooms) ? 'Whole bungalow' : count(roomCount(rooms), 'room'));
+export const WHOLE = `Whole bungalow (${ROOMS.length} rooms)`;
+export const roomText = rooms => (isWhole(rooms) ? WHOLE : count(roomCount(rooms), 'room'));
 export const phoneDigits = text => {
   const digits = String(text || '').replace(/\D/g, '').replace(/^00/, '');
   if (/^[6-9]\d{9}$/.test(digits)) return '91' + digits;
@@ -103,6 +105,15 @@ export const html = (parts, ...values) =>
   raw(parts.reduce((out, part, i) => out + part + (i < values.length ? flat(values[i]) : ''), ''));
 
 export const $ = (selector, root = document) => root.querySelector(selector);
+
+// A stay in words. On a narrow screen the line breaks between the dates.
+export const stayText = (from, to) => html`<span class="whole">${longDay(from)} –</span> <span class="whole">${longDay(to)}</span> <span class="whole">(${count(nightsOf(from, to).length, 'night')})</span>`;
+
+// A number with a minus and a plus beside it. The buttons are named "by" and carry -1 or 1.
+export const ticker = (n, of, one) => {
+  const button = (by, label, path, off) => html`<button type="button" name="by" value="${by}" aria-label="${label}" aria-disabled="${String(off)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  return html`<div class="ticker num" role="group" aria-label="${of}">${button(-1, `One ${one} fewer`, 'M1 8h14', n === 1)}<b aria-live="polite">${n}</b>${button(1, `One more ${one}`, 'M1 8h14M8 1v14', false)}</div>`;
+};
 
 // Copies text and says so on the button that was pressed.
 export async function copy(button, text) {

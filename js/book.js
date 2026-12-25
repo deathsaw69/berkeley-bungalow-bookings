@@ -3,8 +3,8 @@ import * as db from './db.js';
 import { picker } from './picker.js';
 import { goTo } from './screens.js';
 import {
-  $, html, raw, today, addDays, nightsOf, freeRooms, quote, sellsRooms, isOpen, takesPayment, rupees, count, oneLine, shortDay, longDay, clock,
-  roomList, roomCount, isWhole, roomText, phoneDigits, whatsapp, copy, MAP, HOLD_MS, PER_ROOM, ROOMS,
+  $, html, raw, today, addDays, nightsOf, freeRooms, quote, sellsRooms, isOpen, takesPayment, rupees, count, oneLine, shortDay, longDay, plainDay, stayText, clock,
+  roomList, roomCount, isWhole, roomText, ticker, phoneDigits, whatsapp, copy, MAP, HOLD_MS, PER_ROOM, ROOMS,
 } from './core.js';
 import qrcode from '../vendor/qrcode.js';
 
@@ -40,6 +40,29 @@ const pick = picker({
   changed: next => { choice = next; if (settings) drawChoice(); },
 });
 
+// How many are coming: two to a room, and as many as fit until the guest says otherwise.
+let people = 0, extra = false;
+const most = () => (choice.rooms.length || ROOMS.length) * PER_ROOM;
+const guests = () => Math.min(people || most(), most());
+$('#guests').innerHTML = ticker(guests(), 'Number of guests', 'guest');
+function drawGuests() {
+  if (guests() < most()) extra = false;
+  $('#guests b').textContent = guests();
+  $('#guests button').setAttribute('aria-disabled', String(guests() === 1));
+  $('#extra').hidden = !extra;
+  $('#note').classList.toggle('wanted', extra);
+}
+$('#guests').addEventListener('click', e => {
+  const by = Number(e.target.closest('button')?.value);
+  if (!by) return;
+  extra = guests() + by > most();
+  people = Math.max(1, Math.min(guests() + by, most()));
+  drawGuests();
+  const n = $('#guests b');
+  n.classList.remove('shake');
+  if (extra) { n.offsetWidth; n.classList.add('shake'); } // read its width, so that the shake starts again
+});
+
 // What the guest has chosen so far, on the last two screens.
 let sending = false;
 function drawChoice() {
@@ -50,19 +73,15 @@ function drawChoice() {
   $('#hold').disabled = sending || !done;
   $('#hold').textContent = pays ? (sending ? 'Holding…' : 'Hold these dates') : sending ? 'Sending…' : 'Send booking request';
   $('#hold-note').textContent = pays ? 'You then have 30 minutes to pay by UPI.' : 'Nothing to pay now. We’ll message you with the price and how to pay the advance.';
-  const bill = done && quote(settings, from, to, rooms.length), stay = dated && count(nightsOf(from, to).length, 'night');
-  $('#so-far').textContent = done ? `${roomText(rooms)}, ${bill.total ? rupees(bill.total) : stay}` : dated ? 'Choose the whole bungalow or rooms.' : '';
+  const bill = done && quote(settings, from, to, rooms.length);
+  $('#so-far').textContent = done ? `${roomText(rooms)}, ${bill.total ? rupees(bill.total) : count(nightsOf(from, to).length, 'night')}` : dated ? 'Choose the whole bungalow or rooms.' : '';
   $('#bill').innerHTML = html`${done ? html`
-    <p>${roomText(rooms)}, ${shortDay(from)} to ${shortDay(to)}</p>
-    <div><dt>${stay}</dt><dd>${bill.total ? rupees(bill.total) : 'Price on request'}</dd></div>
+    <p>${stayText(from, to)}</p>
+    <div><dt>${roomText(rooms)}</dt><dd>${bill.total ? rupees(bill.total) : 'Price on request'}</dd></div>
     ${pays && html`<div class="now"><dt>Pay now</dt><dd>${rupees(bill.advance)}</dd></div>`}
     ${pays && bill.balance > 0 && html`<div><dt>Balance</dt><dd>${rupees(bill.balance)}</dd></div>`}
     ${settings.note && html`<p class="small quiet" style="margin:6px 0 0">${settings.note}</p>`}` : html`<p>Pick your dates and rooms first.</p>`}`;
-  const most = (rooms.length || ROOMS.length) * PER_ROOM, had = Number($('#guests').value);
-  if ($('#guests').options.length !== most + 1) {
-    $('#guests').innerHTML = html`<option value="">How many?</option>${Array.from({ length: most }, (_, i) => html`<option value="${i + 1}">${i + 1}</option>`)}`;
-    $('#guests').value = had && had <= most ? had : '';
-  }
+  drawGuests();
 }
 $('#to-rooms').onclick = () => goTo($('#rooms'));
 $('#to-details').onclick = () => goTo(choice.from && choice.to ? $('#details') : $('#dates'));
@@ -74,7 +93,6 @@ $('#details').addEventListener('submit', async e => {
   const stop = (text, field) => { err.textContent = text; $(field)?.focus(); };
   if (!name) return stop('Add your name.', '#name');
   if (!phone) return stop('Check the WhatsApp number. It needs 10 digits, or + and the country code.', '#phone');
-  if (!$('#guests').value) return stop('Choose how many guests are coming.', '#guests');
   err.textContent = '';
   sending = true;
   drawChoice();
@@ -82,7 +100,7 @@ $('#details').addEventListener('submit', async e => {
   try {
     const { from, to, rooms: { length: many } } = choice, { total, advance } = quote(settings, from, to, many);
     const note = $('#note').value.trim(), send = takesPayment(settings) ? db.holdDates : db.askForDates;
-    const wish = { from, to, name, phone, guests: Number($('#guests').value), total, advance, ...(note && { note }) };
+    const wish = { from, to, name, phone, guests: guests(), total, advance, ...(note && { note }) };
     // Someone else can take one of these rooms a moment before us. By then the choice holds other free ones, so try those too.
     let held = null;
     for (let i = 0; i < 3 && !held && choice.rooms.length === many; i++) held = await send({ ...wish, rooms: choice.rooms });
@@ -119,7 +137,7 @@ const restart = () => { forget(); draw(); goTo($('#dates')); };
 const facts = b => html`<dl class="facts">
   <div><dt>Check in</dt><dd>${longDay(b.from)}${settings.in && `, from ${oneLine(settings.in)}`}</dd></div>
   <div><dt>Check out</dt><dd>${longDay(b.to)}${settings.out && `, by ${oneLine(settings.out)}`}</dd></div>
-  <div><dt>Rooms</dt><dd>${isWhole(b.rooms) ? 'Whole bungalow' : roomCount(b.rooms)}</dd></div>
+  <div><dt>Rooms</dt><dd>${isWhole(b.rooms) ? roomText(b.rooms) : roomCount(b.rooms)}</dd></div>
   <div><dt>Guests</dt><dd>${b.guests}</dd></div>
   <div><dt>Name</dt><dd>${b.name}</dd></div>
   ${b.total > 0 && html`<div><dt>Total</dt><dd class="num">${rupees(b.total)}</dd></div>`}
@@ -154,7 +172,7 @@ function drawPay(b) {
     <div class="title"><h1>${lost ? (free.length ? 'Not enough rooms left' : 'These dates have gone') : `Pay ${rupees(b.advance)}`}</h1>
       <p>${lost ? `Your 30 minutes ran out and someone else booked ${free.length ? `on these dates. ${count(free.length, 'room')} can still be booked.` : 'them.'} Please don’t pay for this booking.`
       : over ? 'Your 30 minutes are up, but these dates are still free. Hold them again before you pay.'
-      : html`${roomText(b.rooms)}, ${shortDay(b.from)} to ${shortDay(b.to)}. Held for you until <b>${clock(until)}</b>.`}</p></div>
+      : html`${roomText(b.rooms)}, ${plainDay(b.from)} – ${plainDay(b.to)}. Held for you until <b>${clock(until)}</b>.`}</p></div>
     <div class="tool">
       ${!over && html`
         <div class="copyrow num"><span>UPI ID<b>${settings.upi}</b>${settings.payee && html`<small>${settings.payee}</small>`}</span><button class="btn pale" type="button" data-copy="${settings.upi}">Copy</button></div>

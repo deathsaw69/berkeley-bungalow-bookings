@@ -1,5 +1,5 @@
 // Choosing dates and rooms. The guest page and the owner's page both use this.
-import { ROOMS, PER_ROOM, HOLD_MS, $, html, raw, addDays, monthName, fullDay, shortDay, nightsOf, freeRooms, isTaken, count } from './core.js';
+import { ROOMS, PER_ROOM, HOLD_MS, WHOLE, $, html, raw, addDays, monthName, fullDay, longDay, stayText, nightsOf, freeRooms, isTaken, count, ticker } from './core.js';
 
 const startOf = day => day.slice(0, 8) + '01';
 const nextMonth = day => startOf(addDays(startOf(day), 32));
@@ -64,9 +64,8 @@ export function picker({ dates: cal, said, rooms: rows, min, open = min, months 
     cal.innerHTML = html`<div class="months num">${[view, nextMonth(view)].map(month)}</div>`;
     if (!$('.day[tabindex="0"]:not([disabled])', cal)) $('.day:not([disabled])', cal)?.setAttribute('tabindex', '0');
     if (refocus) $(`[data-d="${focus}"]`, cal)?.focus({ preventScroll: true });
-    said.textContent = from && to
-      ? `${shortDay(from)} to ${shortDay(to)}, ${count(nightsOf(from, to).length, 'night')}`
-      : from ? `Check in ${shortDay(from)}. Now pick the day you leave.` : 'Pick the day you arrive.';
+    said.innerHTML = from && to ? stayText(from, to)
+      : from ? html`Check in <span class="whole">${longDay(from)}.</span> Now pick the day you leave.` : 'Pick the day you arrive.';
   }
 
   cal.addEventListener('click', e => {
@@ -114,12 +113,11 @@ export function picker({ dates: cal, said, rooms: rows, min, open = min, months 
       <label class="room num${ok ? '' : ' no'}">
         <input type="radio" name="take" value="${key}"${raw(on ? ' checked' : '')}${raw(ok ? '' : ' disabled')}>
         <span><b>${name}</b><small>${note}</small></span>${ok ? html`<span class="cost">${price(n, from, to)}</span>` : html`<small>Not free</small>`}</label>`;
-    const button = (by, label, path, off) => html`<button type="button" name="by" value="${by}" aria-label="${label}"${raw(off ? ' aria-disabled="true"' : '')}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg></button>`;
     rows.innerHTML = html`
-      ${row('all', 'Whole bungalow', `Up to ${ROOMS.length * PER_ROOM} guests`, whole, free === ROOMS.length, ROOMS.length)}
+      ${row('all', WHOLE, `Up to ${ROOMS.length * PER_ROOM} guests`, whole, free === ROOMS.length, ROOMS.length)}
       ${sells() && html`<div class="some">
         ${row('some', 'Rooms', `Up to ${PER_ROOM} guests in each`, many > 0, free > 0, 1)}
-        ${many > 0 && html`<div class="ticker num" role="group" aria-label="Number of rooms">${button(-1, 'One room fewer', 'M1 8h14', many === 1)}<b>${many}</b>${button(1, 'One more room', 'M1 8h14M8 1v14')}</div>`}
+        ${many > 0 && ticker(many, 'Number of rooms', 'room')}
         <p role="alert">${free && free < ROOMS.length ? `Only ${count(free, 'room')} ${free === 1 ? 'is' : 'are'} free for this stay.`
           : over ? `Please select whole bungalow if you want to book ${ROOMS.length} rooms.` : ''}</p>
       </div>`}

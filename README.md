@@ -15,7 +15,7 @@ It is live at **berkeley-bungalow-bookings.web.app**. There is no build step: ev
 
 ## Everyday changes
 
-Rates, UPI ID, WhatsApp number, check-in times and cancellation terms are all set at `/admin`, under **Rates and details**. No code is involved. There is one rate for the whole bungalow and one for a room. Guests can take one, two or three rooms. For all four they take the whole bungalow.
+Rates, UPI ID, WhatsApp number, check-in times and cancellation terms are all set at `/admin`, under **Rates and details**. No code is involved. There is one rate for the whole bungalow and one for a room. Guests can take one, two or three rooms. For all four they take the whole bungalow. Each room is for two guests. A guest who tries to add more is asked to say so in the notes.
 
 The gallery shows one group of photos to a screen. To add photos, put them in `photos/` (1600 px wide or more looks best), with a copy 1200 px wide in `photos/small/` for phones, and list them in `photos.js`.
 

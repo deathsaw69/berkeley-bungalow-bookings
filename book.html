@@ -47,8 +47,9 @@
       <label class="field"><span>Name</span><input id="name" name="name" autocomplete="name" maxlength="80"></label>
       <div class="pair wide">
         <label class="field"><span>WhatsApp number</span><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20"></label>
-        <label class="field"><span>Guests</span><select id="guests" name="guests"></select></label>
+        <div class="field"><span>Guests</span><div id="guests"></div></div>
       </div>
+      <p id="extra" role="alert" hidden><label for="note">If you plan to add more, please let us know in the notes below.</label></p>
       <label class="field"><span>Anything to tell us? (optional)</span><input id="note" name="note" maxlength="500" autocomplete="off"></label>
     </div>
     <div class="next">

@@ -50,21 +50,21 @@ button { cursor: pointer; }
 .field > small { display: block; font-size: 15px; line-height: 1.4; margin-top: 5px; }
 .field input, .field select, .field textarea, .rate input { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #8a9a8e; background: #fff; color: var(--green); }
 .field textarea { min-height: 88px; resize: vertical; display: block; }
-.field input:focus, .field select:focus, .field textarea:focus, .rate input:focus { outline: 2px solid var(--green); outline-offset: 0; }
-.fields { display: grid; gap: 16px; }
-.pair.wide { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; }
+.field input:focus, .field select:focus, .field textarea:focus, .field .wanted, .rate input:focus { outline: 2px solid var(--green); outline-offset: 0; }
+.fields { display: grid; gap: 14px; align-content: start; }
+.pair.wide { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; }
+#extra { font-weight: 600; line-height: 1.4; margin-block: -3px; }
 
 /* ---------- the frame: a bar on top, then screens that stop one at a time ---------- */
 
 .site { --bar: 64px; display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--bar); padding: 0 var(--m); background: var(--ground); color: var(--text); transition: background .4s, color .4s; }
-.brand { font: 24px/1 var(--title); text-decoration: none; padding: 12px 0; white-space: nowrap; transition: opacity .3s; }
+.brand { font: 24px/1 var(--title); text-decoration: none; padding: 12px 0; white-space: nowrap; }
 .brand small { color: inherit; font-size: .6em; }
 .bar nav { display: flex; align-items: center; gap: 8px; }
 .bar nav a { padding: 11px 10px; text-decoration: none; }
 .bar nav a[aria-current]:not(.btn) { text-decoration: underline; text-decoration-thickness: 1.5px; }
 .bar nav .btn { min-height: 42px; padding: 8px 20px; white-space: nowrap; }
-.at-top .brand { opacity: 0; visibility: hidden; }
 
 .screens { overflow: hidden auto; overscroll-behavior-y: contain; scroll-snap-type: y mandatory; scroll-behavior: smooth; outline: 0; scrollbar-width: none; }
 .screens::-webkit-scrollbar { display: none; }
@@ -206,9 +206,11 @@ button { cursor: pointer; }
 .some .room { grid-area: 1 / 1 / 2 / -1; border: 0; }
 .some :checked + span { padding-right: 120px; } /* room for the ticker, which sits on top */
 .some p { grid-column: 1 / -1; margin: 0 0 16px 40px; font-weight: 600; line-height: 1.4; }
-.ticker { grid-area: 1 / 2; align-self: start; margin-top: 15px; display: grid; grid-template-columns: 44px 38px 44px; align-items: center; text-align: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.some .ticker { grid-area: 1 / 2; align-self: start; margin-top: 15px; }
+.ticker { display: grid; grid-template-columns: 44px 38px 44px; align-items: center; text-align: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .ticker button { display: grid; place-items: center; height: 44px; padding: 0; border: 1.5px solid var(--text); background: none; }
-.ticker button[aria-disabled] { opacity: .35; cursor: default; }
+.ticker button[aria-disabled=true] { opacity: .35; cursor: default; }
+.field .ticker button { height: 48px; }
 .ticker svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .ticker b { font-size: 21px; font-weight: 600; }
 .ticker .shake { animation: shake .45s; }
@@ -217,7 +219,8 @@ button { cursor: pointer; }
 .notice b { display: block; }
 
 .bill { margin: 0 0 16px; }
-.bill div { display: flex; justify-content: space-between; gap: 20px; padding: 7px 0; }
+.bill p { margin-bottom: 4px; }
+.bill div { display: flex; justify-content: space-between; gap: 20px; padding: 5px 0; }
 .bill dt, .bill dd { margin: 0; }
 .bill .now { font-size: 21px; font-weight: 600; border-block: 1px solid var(--line); }
 .copyrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
@@ -243,13 +246,15 @@ button { cursor: pointer; }
 @media (orientation: landscape) {
   .home { display: block; position: relative; }
   .home .screens { height: 100%; }
-  .home .bar { position: absolute; inset: 0 0 auto auto; width: 50%; z-index: 1; } /* it belongs to the words' half */
+  /* The bar belongs to the words' half. The front page has none: it fades in once the next page is in place, and goes before the front page is back. */
+  .home .bar { position: absolute; inset: 0 0 auto auto; width: 50%; z-index: 1; transition: opacity .6s, background .4s, color .4s; }
+  .home.at-top .bar { opacity: 0; visibility: hidden; background: none; transition: opacity .1s, visibility .1s; }
   .half { grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); }
   .half .words { display: grid; align-content: center; padding: calc(var(--bar) + 16px) var(--m) 40px; }
   .half h2 { font-size: clamp(40px, 6.9vw, 140px); line-height: .96; }
   .half .words p { font-size: clamp(20px, 2.6vw, 54px); line-height: 1.26; margin-top: .75em; }
   .half .words .price { font-size: clamp(16px, 1.3vw, 24px); margin-top: 1.4em; }
-  .home .strap { height: var(--bar); width: calc(50cqw - var(--m)); padding: 0; } /* level with the menu */
+  .home .strap { height: var(--bar); padding: 0; }
   .hero .pic { margin: 0; }
   .hero .pic img { object-position: 50% 53%; }
   .hero h1 { display: flex; width: auto; margin: 0; padding-top: 18px; font-size: calc(100cqw / 9.4); }
@@ -267,6 +272,7 @@ button { cursor: pointer; }
   .step { grid-template: 'title tool' auto 'next tool' 1fr / minmax(0, 5fr) minmax(0, 8fr); gap: 24px var(--m); padding: 16px var(--m) var(--m); }
   .step > .next { align-self: end; max-width: 380px; }
   .step > .tool { align-self: center; }
+  .step > .rooms { min-height: 250px; } .step > .fields { min-height: 330px; } /* room for a message, so that the buttons stay under the mouse */
 }
 /* Half a small screen has no room for the name as well as the menu. */
 @media (orientation: landscape) and (max-width: 1040px) {

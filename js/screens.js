@@ -8,16 +8,18 @@ export const goTo = section => section.scrollIntoView();
 
 // The bar, and the browser's own edge on a phone, take the colour of the section in view.
 const TONES = ['green', 'cream', 'wall', 'oxide', 'tile', 'night', 'lamp'], edge = document.querySelector('meta[name="theme-color"]');
+const front = screens.querySelector('.hero');
 let shown;
 const colour = () => {
+  if (front) document.body.classList.toggle('at-top', screens.scrollTop < front.offsetHeight - 4); // until the next page is in place
   const now = current();
   if (now === shown) return;
   shown = now;
   for (const t of TONES) document.body.classList.toggle(t, now.classList.contains(t));
-  document.body.classList.toggle('at-top', now.classList.contains('hero'));
   edge.content = getComputedStyle(now).backgroundColor;
 };
 screens.addEventListener('scroll', colour, { passive: true });
+if (front) colour(); // a reload can start further down
 
 // A mouse wheel moves in small clicks that would each spring back, so one turn of the wheel moves one section.
 let last = 0, size = 0, rest = 0;

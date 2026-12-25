@@ -258,7 +258,7 @@ function rates() {
         <b>Whole bungalow</b>${money('r-house', r.house?.day, 'Whole bungalow, any night')}${money('e-house', r.house?.end, 'Whole bungalow, Friday and Saturday')}
         <b>One room</b>${money('r-room', r.room?.day, 'One room, any night')}${money('e-room', r.room?.end, 'One room, Friday and Saturday')}
       </div>
-      <p class="small quiet" style="margin-top:-8px">Every room costs the same, and all four cost the whole bungalow’s rate. Leave “One room” empty if guests can only take the whole bungalow.</p>
+      <p class="small quiet" style="margin-top:-8px">Every room costs the same. Leave “One room” empty if guests can only take the whole bungalow.</p>
       <h2 style="margin:18px 0 -6px">Advance</h2>
       <label class="field"><span>Advance to take, as a % of the total</span><input id="s-advance" inputmode="numeric" maxlength="3" autocomplete="off" value="${s.advance ?? 50}"></label>
       <label class="field"><span>UPI ID</span><input id="s-upi" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="60" value="${s.upi || ''}"><small>Guests copy this to pay you, so check every letter.</small></label>
